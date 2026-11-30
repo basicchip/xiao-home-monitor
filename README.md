@@ -59,3 +59,7 @@ idf.py build flash monitor
 | `tools/websym_scan.py` | DWARF to symbol-table generator (ARM and Xtensa) |
 
 Origin: [Coridium](https://coridium.us) ARMbasic and its C runtime.
+
+## License
+
+MIT; see [LICENSE](LICENSE). `components/coridium_web/lwip_httpd/` is lwIP's httpd and keeps its own BSD license in the file headers.
