@@ -1,0 +1,10 @@
+# home_monitor on XIAO ESP32-S3 (8 MB flash)
+# storage = read-only FAT holding the web pages, built from bin/Examples (index.html,
+# home_*.html, home_monitor.css)
+# at build time and written by `idf.py flash` -- used when no microSD card is
+# mounted (plain XIAO S3 has no SD slot; the Sense board's card takes priority).
+# Name,     Type, SubType, Offset,  Size
+nvs,        data, nvs,     0x9000,  0x6000
+phy_init,   data, phy,     0xf000,  0x1000
+factory,    app,  factory, 0x10000, 3M
+storage,    data, fat,     ,        1M

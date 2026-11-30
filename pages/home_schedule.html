@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Light Schedule</title>
+  <link rel="stylesheet" href="/home_monitor.css">
+  <style>
+    nav { display: flex; gap: .5em; margin-bottom: .9em; }
+    nav a {
+      flex: 1; text-align: center; padding: .45em;
+      background: #fff; border-radius: 8px;
+      font-size: .85em; font-weight: 600; color: #27ae60;
+      text-decoration: none; box-shadow: 0 1px 4px rgba(0,0,0,.08);
+    }
+    nav a.active { background: #27ae60; color: #fff; }
+    .sched-row {
+      display: flex; align-items: center;
+      padding: .6em 0; border-bottom: 1px solid #f3f3f3;
+      gap: .6em;
+    }
+    .sched-row:last-child { border-bottom: none; }
+    .sched-label { width: 2.8em; font-size: .8em; color: #999; font-weight: 600;
+                   text-transform: uppercase; }
+    .sched-row input[type=number] {
+      width: 3em; padding: .3em .4em; border: 1px solid #ddd;
+      border-radius: 6px; font-size: 1em; text-align: center;
+    }
+    /* hour/minute fields only ever need 2 digits; RGB needs 3 (up to 255) --
+       the plain 3em width above clips the third digit. */
+    .sched-row input[type=number].rgb {
+      width: 3.6em;
+    }
+    /* dark_thresh needs 4 digits (up to 4095) -- rgb's 3.6em still clips it. */
+    .sched-row input[type=number].wide {
+      width: 4.2em;
+    }
+    .sched-sep { font-size: 1.1em; color: #bbb; }
+    .sunset-chk { display: flex; align-items: center; gap: .3em;
+                  font-size: .78em; color: #666; margin-left: .4em; }
+    .sunset-chk input { width: 1em; height: 1em; cursor: pointer; }
+    .sched-en { display: flex; align-items: center; gap: .4em;
+                font-size: .85em; color: #666; margin-bottom: .5em; }
+    .sched-en input { width: 1.1em; height: 1.1em; cursor: pointer; }
+    .btn-save { background: #27ae60; color: #fff; width: 100%;
+                margin-top: .8em; padding: .5em; font-size: .9em; }
+    .current { font-size: .88em; color: #555; margin-top: .3em; font-weight: 500; }
+    .card-head { display: flex; align-items: center; gap: .4em; }
+    .card-head h2 { margin: 0; }
+    .help-btn {
+      width: 1.4em; height: 1.4em; border-radius: 50%; border: 1px solid #ccc;
+      background: #f5f5f5; color: #888; font-size: .75em; font-weight: 700;
+      line-height: 1.4em; text-align: center; padding: 0; cursor: pointer;
+    }
+    .help-src { display: none; }
+    .modal-overlay {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,.4);
+      align-items: center; justify-content: center; padding: 1em; z-index: 10;
+    }
+    .modal-box {
+      background: #fff; border-radius: 10px; padding: 1em 1.2em; max-width: 26em;
+      position: relative; font-size: .85em; color: #555; line-height: 1.4;
+    }
+    .modal-close {
+      position: absolute; top: .4em; right: .6em; border: none; background: none;
+      font-size: 1.2em; color: #999; cursor: pointer; padding: .2em .4em;
+    }
+  </style>
+</head>
+<body>
+
+<?web poll ?>
+
+<h1>Light Schedule</h1>
+
+<nav>
+  <a href="/home_monitor.html">Home</a>
+  <a href="/home_schedule.html" class="active">Schedule</a>
+  <a href="/home_trends.html">Trends</a>
+  <a href="/home_diag.html">Diag</a>
+</nav>
+
+<div class="card">
+  <h2>Living Room</h2>
+  <div class="sched-en">
+    <input type="checkbox" id="lr_sched_en" <?web if lr_sched ?>checked<?web endif ?>>
+    <label for="lr_sched_en">Enable scheduling</label>
+  </div>
+  <div class="sched-row">
+    <span class="sched-label">On</span>
+    <input type="number" id="lr_on_hr"  min="0" max="23" value="<?web lr_on_hr ?>">
+    <span class="sched-sep">:</span>
+    <input type="number" id="lr_on_mn"  min="0" max="59" value="<?web lr_on_mn ?>">
+    <label class="sunset-chk">
+      <input type="checkbox" id="lr_on_sunset" <?web if lr_on_sunset ?>checked<?web endif ?>>
+      sunset
+    </label>
+  </div>
+  <div class="sched-row">
+    <span class="sched-label">Off</span>
+    <input type="number" id="lr_off_hr" min="0" max="23" value="<?web lr_off_hr ?>">
+    <span class="sched-sep">:</span>
+    <input type="number" id="lr_off_mn" min="0" max="59" value="<?web lr_off_mn ?>">
+  </div>
+  <div class="sched-en">
+    <input type="checkbox" id="lr_dark_ovr" <?web if lr_dark_ovr ?>checked<?web endif ?>>
+    <label for="lr_dark_ovr">Dark override (9am&ndash;on time)</label>
+  </div>
+  <div class="current">
+    Current: on <?web if lr_on_sunset ?>sunset<?web else ?><?web lr_on_hr ?>:<?web lr_on_mn ?><?web endif ?> &mdash; off <?web lr_off_hr ?>:<?web lr_off_mn ?>
+  </div>
+  <button class="btn btn-save" onclick="save('lr')">Save Living Room</button>
+</div>
+
+<div class="card">
+  <h2>Lanai</h2>
+  <div class="sched-en">
+    <input type="checkbox" id="lanai_sched_en" <?web if lanai_sched ?>checked<?web endif ?>>
+    <label for="lanai_sched_en">Enable scheduling</label>
+  </div>
+  <div class="sched-row">
+    <span class="sched-label">On</span>
+    <input type="number" id="lanai_on_hr"  min="0" max="23" value="<?web lanai_on_hr ?>">
+    <span class="sched-sep">:</span>
+    <input type="number" id="lanai_on_mn"  min="0" max="59" value="<?web lanai_on_mn ?>">
+    <label class="sunset-chk">
+      <input type="checkbox" id="lanai_on_sunset" <?web if lanai_on_sunset ?>checked<?web endif ?>>
+      sunset
+    </label>
+  </div>
+  <div class="sched-row">
+    <span class="sched-label">Off</span>
+    <input type="number" id="lanai_off_hr" min="0" max="23" value="<?web lanai_off_hr ?>">
+    <span class="sched-sep">:</span>
+    <input type="number" id="lanai_off_mn" min="0" max="59" value="<?web lanai_off_mn ?>">
+  </div>
+  <div class="sched-en">
+    <input type="checkbox" id="lanai_dark_ovr" <?web if lanai_dark_ovr ?>checked<?web endif ?>>
+    <label for="lanai_dark_ovr">Dark override (9am&ndash;on time)</label>
+  </div>
+  <div class="current">
+    Current: on <?web if lanai_on_sunset ?>sunset<?web else ?><?web lanai_on_hr ?>:<?web lanai_on_mn ?><?web endif ?> &mdash; off <?web lanai_off_hr ?>:<?web lanai_off_mn ?>
+  </div>
+  <button class="btn btn-save" onclick="save('lanai')">Save Lanai</button>
+</div>
+
+<div class="card">
+  <h2>Kauf Bulb</h2>
+  <div class="sched-en">
+    <input type="checkbox" id="kauf_sched_en" <?web if kauf_sched ?>checked<?web endif ?>>
+    <label for="kauf_sched_en">Enable scheduling</label>
+  </div>
+  <div class="sched-row">
+    <span class="sched-label">On</span>
+    <input type="number" id="kauf_on_hr"  min="0" max="23" value="<?web kauf_on_hr ?>">
+    <span class="sched-sep">:</span>
+    <input type="number" id="kauf_on_mn"  min="0" max="59" value="<?web kauf_on_mn ?>">
+    <label class="sunset-chk">
+      <input type="checkbox" id="kauf_on_sunset" <?web if kauf_on_sunset ?>checked<?web endif ?>>
+      sunset
+    </label>
+  </div>
+  <div class="sched-row">
+    <span class="sched-label">Off</span>
+    <input type="number" id="kauf_off_hr" min="0" max="23" value="<?web kauf_off_hr ?>">
+    <span class="sched-sep">:</span>
+    <input type="number" id="kauf_off_mn" min="0" max="59" value="<?web kauf_off_mn ?>">
+  </div>
+  <div class="sched-en">
+    <input type="checkbox" id="kauf_dark_ovr" <?web if kauf_dark_ovr ?>checked<?web endif ?>>
+    <label for="kauf_dark_ovr">Dark override (9am&ndash;on time)</label>
+  </div>
+  <div class="current">
+    Current: on <?web if kauf_on_sunset ?>sunset<?web else ?><?web kauf_on_hr ?>:<?web kauf_on_mn ?><?web endif ?> &mdash; off <?web kauf_off_hr ?>:<?web kauf_off_mn ?>
+  </div>
+  <button class="btn btn-save" onclick="save('kauf')">Save Kauf Bulb</button>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <h2>Fancy/Seasonal Flashing</h2>
+    <button class="help-btn" onclick="showHelp('flash')">?</button>
+  </div>
+  <div class="help-src" id="help-flash">
+    Every few minutes, briefly cycles the Kauf bulb through these 4 colors,
+    then settles on plain white. Set whatever colors fit the season &mdash;
+    the board doesn't know or care what they mean. Only flashes while the
+    bulb is on (manually or via its schedule above); an off schedule window
+    silences it too. Each value is 0&ndash;255 per channel &mdash; 255 is
+    full-on for that channel (255,255,255 = full white).
+  </div>
+  <div class="sched-en">
+    <input type="checkbox" id="flash_en" <?web if flash_enabled ?>checked<?web endif ?>>
+    <label for="flash_en">Enable flash</label>
+  </div>
+  <div class="sched-row">
+    <span class="sched-label">Every</span>
+    <input type="number" id="flash_interval" min="1" max="60" value="<?web flash_interval_sec / 60 ?>">
+    <span class="sched-sep">min</span>
+  </div>
+  <div class="sched-row">
+    <span class="sched-label">&nbsp;</span>
+    <span class="sched-label" style="width:3.6em;text-align:center">R</span>
+    <span class="sched-label" style="width:3.6em;text-align:center">G</span>
+    <span class="sched-label" style="width:3.6em;text-align:center">B</span>
+  </div>
+  <div class="sched-row">
+    <span class="sched-label">C1</span>
+    <input type="number" class="rgb" id="flash1_r" min="0" max="255" value="<?web flash1_r ?>">
+    <input type="number" class="rgb" id="flash1_g" min="0" max="255" value="<?web flash1_g ?>">
+    <input type="number" class="rgb" id="flash1_b" min="0" max="255" value="<?web flash1_b ?>">
+  </div>
+  <div class="sched-row">
+    <span class="sched-label">C2</span>
+    <input type="number" class="rgb" id="flash2_r" min="0" max="255" value="<?web flash2_r ?>">
+    <input type="number" class="rgb" id="flash2_g" min="0" max="255" value="<?web flash2_g ?>">
+    <input type="number" class="rgb" id="flash2_b" min="0" max="255" value="<?web flash2_b ?>">
+  </div>
+  <div class="sched-row">
+    <span class="sched-label">C3</span>
+    <input type="number" class="rgb" id="flash3_r" min="0" max="255" value="<?web flash3_r ?>">
+    <input type="number" class="rgb" id="flash3_g" min="0" max="255" value="<?web flash3_g ?>">
+    <input type="number" class="rgb" id="flash3_b" min="0" max="255" value="<?web flash3_b ?>">
+  </div>
+  <div class="sched-row">
+    <span class="sched-label">C4</span>
+    <input type="number" class="rgb" id="flash4_r" min="0" max="255" value="<?web flash4_r ?>">
+    <input type="number" class="rgb" id="flash4_g" min="0" max="255" value="<?web flash4_g ?>">
+    <input type="number" class="rgb" id="flash4_b" min="0" max="255" value="<?web flash4_b ?>">
+  </div>
+  <button class="btn btn-save" onclick="saveFlash()">Save Flash</button>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <h2>Ambient Light</h2>
+    <button class="help-btn" onclick="showHelp('dark')">?</button>
+  </div>
+  <div class="help-src" id="help-dark">
+    Shared by all 3 "Dark override" checkboxes above -- there's one physical
+    light-sensor node, not one per zone. Watch the live reading below while
+    covering/uncovering the sensor to pick a threshold that sits between its
+    normal daylight and storm-darkened readings.
+  </div>
+  <div class="sched-row">
+    <span class="sched-label">Now</span>
+    <span style="font-weight:600" id="ambient_now"><?web amb_lite ?></span>
+  </div>
+  <div class="sched-row">
+    <span class="sched-label">Trig</span>
+    <input type="number" class="wide" id="dark_thresh" min="0" max="4095" value="<?web dark_thresh ?>">
+  </div>
+  <button class="btn btn-save" onclick="saveDark()">Save Threshold</button>
+</div>
+
+<footer>Pico 2 W &mdash; ARMbasic</footer>
+
+<div class="modal-overlay" id="helpOverlay" onclick="hideHelp()">
+  <div class="modal-box" onclick="event.stopPropagation()">
+    <button class="modal-close" onclick="hideHelp()">&times;</button>
+    <div id="helpBody"></div>
+  </div>
+</div>
+
+<script>
+function showHelp(key) {
+  document.getElementById('helpBody').innerHTML = document.getElementById('help-'+key).innerHTML;
+  document.getElementById('helpOverlay').style.display = 'flex';
+}
+function hideHelp() {
+  document.getElementById('helpOverlay').style.display = 'none';
+}
+
+function save(z) {
+  var en  = document.getElementById(z+'_sched_en').checked ? 1 : 0;
+  var onh = document.getElementById(z+'_on_hr').value  | 0;
+  var onm = document.getElementById(z+'_on_mn').value  | 0;
+  var ofh = document.getElementById(z+'_off_hr').value | 0;
+  var ofm = document.getElementById(z+'_off_mn').value | 0;
+  var ons = document.getElementById(z+'_on_sunset').checked ? 1 : 0;
+  var drk = document.getElementById(z+'_dark_ovr').checked ? 1 : 0;
+  Promise.all([
+    fetch('/?'+z+'_sched='  +en),
+    fetch('/?'+z+'_on_hr='  +onh),
+    fetch('/?'+z+'_on_mn='  +onm),
+    fetch('/?'+z+'_off_hr=' +ofh),
+    fetch('/?'+z+'_off_mn=' +ofm),
+    fetch('/?'+z+'_on_sunset='+ons),
+    fetch('/?'+z+'_dark_ovr='+drk)
+  ]).then(() => fetch('/?save_settings')).then(() => location.reload());
+}
+
+function saveDark() {
+  var th = document.getElementById('dark_thresh').value | 0;
+  fetch('/?dark_thresh='+th).then(() => fetch('/?save_settings')).then(() => location.reload());
+}
+
+// This page has live edit fields (schedule times, dark threshold), so it can't use a
+// <meta refresh> like the read-only dashboards -- that would blow away in-progress
+// edits. Poll just the ambient-light reading instead (the help text promises a
+// "live reading" while covering/uncovering the sensor to pick a threshold).
+function pollAmbient() {
+  fetch('/?amb_lite').then(r => r.text()).then(t => {
+    var v = t.split('=')[1];
+    if (v !== undefined) document.getElementById('ambient_now').textContent = v.trim();
+  });
+}
+setInterval(pollAmbient, 2000);
+
+function saveFlash() {
+  var en  = document.getElementById('flash_en').checked ? 1 : 0;
+  var iv  = (document.getElementById('flash_interval').value | 0) * 60;   // minutes -> seconds
+  var reqs = [
+    fetch('/?flash_enabled='      +en),
+    fetch('/?flash_interval_sec=' +iv)
+  ];
+  ['flash1_r','flash1_g','flash1_b','flash2_r','flash2_g','flash2_b','flash3_r','flash3_g','flash3_b','flash4_r','flash4_g','flash4_b'].forEach(function(id) {
+    reqs.push(fetch('/?'+id+'='+(document.getElementById(id).value | 0)));
+  });
+  Promise.all(reqs).then(() => fetch('/?save_settings')).then(() => location.reload());
+}
+</script>
+</body>
+</html>

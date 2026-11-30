@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="refresh" content="60">
+  <title>Trends</title>
+  <link rel="stylesheet" href="/home_monitor.css">
+  <style>
+    nav { display: flex; gap: .5em; margin-bottom: .9em; }
+    nav a {
+      flex: 1; text-align: center; padding: .45em;
+      background: #fff; border-radius: 8px;
+      font-size: .85em; font-weight: 600; color: #27ae60;
+      text-decoration: none; box-shadow: 0 1px 4px rgba(0,0,0,.08);
+    }
+    nav a.active { background: #27ae60; color: #fff; }
+  </style>
+</head>
+<body>
+
+<?web poll ?>
+
+<h1>Trends</h1>
+
+<nav>
+  <a href="/home_monitor.html">Home</a>
+  <a href="/home_schedule.html">Schedule</a>
+  <a href="/home_trends.html" class="active">Trends</a>
+  <a href="/home_diag.html">Diag</a>
+</nav>
+
+
+<div class="card">
+  <h2>Lanai Temperature &mdash; last 24h</h2>
+  <?web showgraph ?>
+</div>
+
+<div class="card">
+  <h2>Lanai Temperature &mdash; 7 days</h2>
+  <?web showtrend_f ?>
+</div>
+
+
+<div class="card">
+  <h2>Lanai Humidity &mdash; 7 days</h2>
+  <?web showtrend_h ?>
+</div>
+
+<div class="card">
+  <h2>Lanai Pressure &mdash; 7 days</h2>
+  <?web showtrend_p ?>
+</div>
+
+<footer>Pico 2 W &mdash; ARMbasic</footer>
+
+</body>
+</html>

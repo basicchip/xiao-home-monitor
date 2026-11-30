@@ -1,0 +1,61 @@
+# xiao-home-monitor
+
+A home-monitoring hub for the **Seeed XIAO ESP32-S3** (Sense or plain) that serves its own live web dashboard. Pages are plain HTML with `<?web ?>` tags, and both the tags and `/?name` URLs resolve against the program's own C globals and functions, so there's no hand-written request routing.
+
+The program was first written in ARMbasic, Coridium's compiled BASIC for ARM, for the RP2350 (Pico 2 W). It was then ported to C, and this tree is that C program built with ESP-IDF.
+
+## What it does
+
+- Reads the chip's own temperature, and accepts readings that sensor nodes push to it with `/?room_f=72` style requests.
+- Switches Shelly plugs and a Kauf bulb on a schedule or from buttons on the page.
+- Syncs time with NTP and handles local time with US or EU daylight saving.
+- Serves pages from a microSD card if one is inserted, or otherwise from a 1 MB flash partition written by `idf.py flash`.
+- Drives the XIAO Expansion Base's SSD1306 OLED from core 1, while core 0 runs the hub.
+
+## Web engine in brief
+
+| In a page | Does |
+| --- | --- |
+| `<?web board_f ?>` | Inserts a variable |
+| `<?web tempC * 9 / 5 + 32 ?>` | Inserts an expression (left to right, no precedence) |
+| `<?web if t > 30 ?> … <?web else ?> … <?web endif ?>` | Includes one branch |
+| `<?web shownodes ?>` | Calls a `void` function; its `web_printf` output lands at the tag |
+
+| URL | Does | Reply |
+| --- | --- | --- |
+| `/?board_f` | Read a variable | `board_f = 78` |
+| `/?setpoint=25` | Write a global | `setpoint = 25` |
+| `/?lr_on` | Call a function | `lr_on called` |
+
+Every non-`static` global and function in `main/home_monitor.c` is exposed. At build time `tools/websym_scan.py` reads the DWARF debug info in the compiled object and generates the symbol table, so there's no on-chip compiler and no registration code. Mark anything `static` to hide it.
+
+Web functions run in lwIP's tcpip task, so they must not block. If a function needs to do network work, have it set a flag and do the work in `web_user_loop()`.
+
+## Build
+
+You need ESP-IDF v6.1 or later.
+
+```
+cp main/home_creds.example.h main/home_creds.h    # then edit SSID / password
+idf.py set-target esp32s3
+idf.py build flash monitor
+```
+
+- Edit `LR_IP`, `LANAI_IP` and `KAUF_IP` near the top of `main/home_monitor.c` to match the devices on your network.
+- The XIAO needs its U.FL antenna attached. Without it the board sees around −89 dBm and won't join.
+- To use the SD card instead of flash, copy the `pages/` files onto a FAT32 card.
+
+## Layout
+
+| Path | Contents |
+| --- | --- |
+| `main/home_monitor.c` | The application. It's the same source that runs on the RP2350W |
+| `main/esp32_main.c` | `app_main`: runtime init, page mount, setup, then the main loop |
+| `shared/` | Platform-independent web engine: `<?web ?>` templating, CGI and symbol backend, local time, the `wifi.h` API |
+| `components/coridium_shim` | The Coridium runtime and `wifi.h` calls implemented on ESP-IDF (timer, NVS settings, sockets HTTP/UDP/NTP) |
+| `components/coridium_web` | lwIP httpd (IDF's copy plus a small remote-IP patch), SD and flash page serving, symbol-table generation |
+| `components/coridium_oled` | Core 1 status display on the Expansion Base |
+| `pages/` | Dashboard HTML and CSS |
+| `tools/websym_scan.py` | DWARF to symbol-table generator (ARM and Xtensa) |
+
+Origin: [Coridium](https://coridium.us) ARMbasic and its C runtime.

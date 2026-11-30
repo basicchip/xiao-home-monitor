@@ -1,0 +1,20 @@
+--- a/lib/lwip/src/apps/http/httpd.c
++++ b/lib/lwip/src/apps/http/httpd.c
+@@ -2224,8 +2224,17 @@
+   const
+ #endif /* !LWIP_HTTPD_SSI */
+   /* By default, assume we will not be processing server-side-includes tags */
+   u8_t tag_check = 0;
+ 
++  /* ARMbasic local patch: stash this request's source IP where BASIC's
++   * REMOTE_IP keyword (cyw43_wifi.c / basic_web.c f_remoteip) can read it.
++   * Set unconditionally here (not just in the CGI-match branch below) so it
++   * covers plain <?web ?> template page loads too, not only /?cmd CGI hits.
++   * NOTE: re-apply this patch if lwip is ever re-vendored/updated -- it is
++   * NOT part of upstream lwIP. See git history for "REMOTE_IP". */
++  extern uint32_t g_http_remote_ip;
++  g_http_remote_ip = lwip_ntohl(ip_2_ip4(altcp_get_ip(hs->pcb, 0))->addr);
++
+   /* Have we been asked for the default file (in root or a directory) ? */
+ #if LWIP_HTTPD_MAX_REQUEST_URI_LEN
+   size_t uri_len = strlen(uri);

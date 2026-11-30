@@ -1,0 +1,68 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: system-ui, sans-serif;
+  background: #f0f2f5;
+  color: #222;
+  padding: 1em;
+  max-width: 480px;
+  margin: 0 auto;
+}
+h1 { font-size: 1.3em; color: #444; margin: .5em 0 .8em; }
+h2 { font-size: .8em; color: #999; text-transform: uppercase;
+     letter-spacing: .07em; margin-bottom: .6em; }
+.card {
+  background: #fff;
+  border-radius: 12px;
+  padding: 1em 1.2em;
+  margin-bottom: .9em;
+  box-shadow: 0 1px 4px rgba(0,0,0,.08);
+  overflow: hidden;
+}
+.temp-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: .6em; margin-bottom: .9em; }
+.temp-card {
+  background: #fff;
+  border-radius: 12px;
+  padding: .8em .5em;
+  text-align: center;
+  box-shadow: 0 1px 4px rgba(0,0,0,.08);
+}
+.temp-label { font-size: .7em; color: #999; margin-bottom: .1em; }
+.temp-value { font-size: 1.9em; font-weight: 700; color: #e67e22; line-height: 1; }
+.temp-unit  { font-size: .75em; color: #bbb; margin-top: .1em; }
+.light-row {
+  display: flex;
+  align-items: center;
+  padding: .65em 0;
+  border-bottom: 1px solid #f3f3f3;
+}
+.light-row:last-child { border-bottom: none; }
+.light-name  { flex: 1; font-size: .95em; }
+.light-badge {
+  font-size: .75em;
+  font-weight: 600;
+  padding: .2em .55em;
+  border-radius: 20px;
+  margin-right: .7em;
+  min-width: 2.8em;
+  text-align: center;
+}
+.badge-on  { background: #d5f5e3; color: #1e8449; }
+.badge-off { background: #e8e8e8; color: #777; }
+.btn {
+  padding: .35em .9em;
+  border-radius: 7px;
+  border: none;
+  font-size: .85em;
+  font-weight: 600;
+  cursor: pointer;
+  margin-left: .3em;
+}
+/* Neutral by default; .hl ("this is the button that would actually change
+   something") is added by the page only to whichever one does NOT match
+   current state -- green to turn on, red to turn off. The button matching
+   current state stays neutral gray since pressing it is a no-op. */
+.btn-on, .btn-off  { background: #e8e8e8; color: #666; }
+.btn-on.hl  { background: #27ae60; color: #fff; }
+.btn-off.hl { background: #e74c3c; color: #fff; }
+footer { text-align: center; color: #ccc; font-size: .72em; margin-top: 1.2em; }
+footer a { color: #ccc; }

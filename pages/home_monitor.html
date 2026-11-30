@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="refresh" content="10">
+  <title>Home Monitor</title>
+  <link rel="stylesheet" href="/home_monitor.css">
+  <style>
+    nav { display: flex; gap: .5em; margin-bottom: .9em; }
+    nav a {
+      flex: 1; text-align: center; padding: .45em;
+      background: #fff; border-radius: 8px;
+      font-size: .85em; font-weight: 600; color: #27ae60;
+      text-decoration: none; box-shadow: 0 1px 4px rgba(0,0,0,.08);
+    }
+    nav a.active { background: #27ae60; color: #fff; }
+  </style>
+</head>
+<body>
+
+<?web poll ?>
+<?web refresh_states ?>
+
+<h1>Home Monitor</h1>
+
+<nav>
+  <a href="/home_monitor.html" class="active">Home</a>
+  <a href="/home_schedule.html">Schedule</a>
+  <a href="/home_trends.html">Trends</a>
+  <a href="/home_diag.html">Diag</a>
+</nav>
+
+<div class="temp-grid">
+  <div class="temp-card">
+    <div class="temp-label">Living Room</div>
+    <div class="temp-value"><?web room_f ?></div>
+    <div class="temp-unit">&deg;F</div>
+  </div>
+  <div class="temp-card">
+    <div class="temp-label">Garage</div>
+    <div class="temp-value"><?web garage_f ?></div>
+    <div class="temp-unit">&deg;F</div>
+  </div>
+   <div class="temp-card">
+    <div class="temp-label">Server IC</div>
+    <div class="temp-value"><?web board_f ?></div>
+    <div class="temp-unit">&deg;F</div>
+  </div>
+  <div class="temp-card">
+    <div class="temp-label">Lanai</div>
+    <div class="temp-value"><?web lanai_f ?></div>
+    <div class="temp-unit">&deg;F</div>
+  </div>
+ <div class="temp-card">
+    <div class="temp-label">Lanai Humidity</div>
+    <div class="temp-value"><?web lanai_h ?></div>
+    <div class="temp-unit">%RH</div>
+  </div>
+  <div class="temp-card">
+    <div class="temp-label">Lanai Pressure</div>
+    <div class="temp-value"><?web lanai_p_str ?></div>
+    <div class="temp-unit">inHg</div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Lanai Temperature &mdash; last 24h</h2>
+  <?web showgraph ?>
+</div>
+
+<div class="card">
+  <h2>Lights</h2>
+
+  <div class="light-row">
+    <span class="light-name">Living Room</span>
+    <button class="btn btn-on <?web if lr_state = 0 ?>hl<?web endif ?>"  onclick="go('lr_on')">On</button>
+    <button class="btn btn-off <?web if lr_state ?>hl<?web endif ?>" onclick="go('lr_off')">Off</button>
+  </div>
+
+  <div class="light-row">
+    <span class="light-name">Lanai</span>
+    <button class="btn btn-on <?web if lanai_state = 0 ?>hl<?web endif ?>"  onclick="go('lanai_on')">On</button>
+    <button class="btn btn-off <?web if lanai_state ?>hl<?web endif ?>" onclick="go('lanai_off')">Off</button>
+  </div>
+
+  <div class="light-row">
+    <span class="light-name">Kauf Bulb</span>
+    <button class="btn btn-on <?web if kauf_state = 0 ?>hl<?web endif ?>"  onclick="go('kauf_on')">On</button>
+    <button class="btn btn-off <?web if kauf_state ?>hl<?web endif ?>" onclick="go('kauf_off')">Off</button>
+  </div>
+  
+  <div class="light-row">
+    <span class="light-name">Garage</span>
+    <button class="btn btn-on <?web if garage_state = 0 ?>hl<?web endif ?>"  onclick="go('garage_on')">On</button>
+    <button class="btn btn-off <?web if garage_state ?>hl<?web endif ?>" onclick="go('garage_off')">Off</button>
+  </div>  
+</div>
+
+<footer>Pico 2 W &mdash; ARMbasic</footer>
+
+<script>
+function go(cmd) { fetch('/?' + cmd).then(() => location.reload()); }
+</script>
+</body>
+</html>
