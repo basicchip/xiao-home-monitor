@@ -338,6 +338,22 @@ char *idle_time_str(void) {
     return fmt_uptime(idle_time, buf);
 }
 
+// ---- Last Fault tile (home_diag.html): the crash record the fault handler
+// saves across a fault-reset -- LASTFAULT(n), same as the .bas side
+// (breakpoint.h; 0 = "none" on RP2040W, which keeps no record). ----
+char *last_fault_str(void) {
+    static char buf[16];
+    if (!LASTFAULT(0)) return "none";
+    sprintf(buf, "&H%x", LASTFAULT(1));
+    return buf;
+}
+char *last_fault_detail_str(void) {
+    static char buf[40];
+    if (!LASTFAULT(0)) return "since power-up";
+    sprintf(buf, "exc %d, %d since power-up", LASTFAULT(2), LASTFAULT(0));
+    return buf;
+}
+
 // ---- request-rate tracking: request_count = pages served since boot;
 // last_interval_ms = ms since the previous poll() (rough page-to-page
 // cadence, not server-side processing time). ----
