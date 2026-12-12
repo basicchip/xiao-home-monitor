@@ -10,9 +10,66 @@
 #include "nvs_flash.h"
 #include "nvs.h"
 #include "driver/temperature_sensor.h"
+#include "esp_system.h"
+#include "esp_attr.h"
+#include "esp_private/panic_internal.h"
 #include "csample_runtime.h"
 
 static const char *TAG = "runtime";
+
+// ---- LASTFAULT: crash record across resets ------------------------------------
+// Lives in RTC slow memory (.rtc_noinit): survives panic/WDT/brownout/software
+// resets, garbage after power-on -- so power-on (or a bad magic) clears it.
+#define LF_MAGIC 0x4C465431u    // "LFT1"
+static RTC_NOINIT_ATTR struct {
+    uint32_t magic;
+    uint32_t count;         // abnormal resets since power-up
+    uint32_t pc;            // faulting PC of the last one (panics only)
+    uint32_t reason;        // esp_reset_reason_t of the last one
+    uint32_t panic_pc;      // set by the panic wrapper, consumed at next boot
+    uint32_t panic_magic;   // == LF_MAGIC while panic_pc is fresh
+} s_lf;
+
+// Linked with -Wl,--wrap=esp_panic_handler (CMakeLists.txt): note the faulting
+// PC, then hand off to IDF's handler untouched.  IRAM: the flash cache may be
+// off when a panic hits.
+void __real_esp_panic_handler(panic_info_t *info);
+void IRAM_ATTR __wrap_esp_panic_handler(panic_info_t *info) {
+    s_lf.panic_pc = (uint32_t)(uintptr_t)info->addr;
+    s_lf.panic_magic = LF_MAGIC;
+    __real_esp_panic_handler(info);
+}
+
+static void lastfault_boot(void) {
+    esp_reset_reason_t r = esp_reset_reason();
+    if (r == ESP_RST_POWERON || s_lf.magic != LF_MAGIC) {
+        memset(&s_lf, 0, sizeof s_lf);
+        s_lf.magic = LF_MAGIC;
+    }
+    switch (r) {
+    case ESP_RST_PANIC: case ESP_RST_INT_WDT: case ESP_RST_TASK_WDT:
+    case ESP_RST_WDT: case ESP_RST_BROWNOUT: case ESP_RST_PWR_GLITCH:
+    case ESP_RST_CPU_LOCKUP:
+        s_lf.count++;
+        s_lf.reason = r;
+        s_lf.pc = (s_lf.panic_magic == LF_MAGIC) ? s_lf.panic_pc : 0;
+        ESP_LOGW(TAG, "abnormal reset: reason %d, pc 0x%08lx, %lu since power-up",
+                 (int)r, (unsigned long)s_lf.pc, (unsigned long)s_lf.count);
+        break;
+    default:
+        break;
+    }
+    s_lf.panic_magic = 0;
+}
+
+int32_t LASTFAULT(int32_t n) {
+    switch (n) {
+    case 0:  return (int32_t)s_lf.count;
+    case 1:  return s_lf.count ? (int32_t)s_lf.pc : 0;
+    case 2:  return s_lf.count ? (int32_t)s_lf.reason : 0;
+    default: return 0;
+    }
+}
 
 // ---- time -------------------------------------------------------------------
 uint32_t cpu_micros(void) { return (uint32_t)esp_timer_get_time(); }
@@ -82,6 +139,7 @@ int32_t WriteFlash(uint32_t flash_addr, uint32_t data_addr, uint32_t blksize) {
 
 // ---- init: NVS + settings shadow, before home_monitor.c's setup runs --------
 void esp32_runtime_init(void) {
+    lastfault_boot();
     esp_err_t err = nvs_flash_init();
     if (err == ESP_ERR_NVS_NO_FREE_PAGES || err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
         ESP_ERROR_CHECK(nvs_flash_erase());

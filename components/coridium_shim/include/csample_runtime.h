@@ -20,9 +20,11 @@ void     delay_ms(uint32_t ms);         // FreeRTOS delay
 int32_t  cpu_adin(int32_t ch);          // ch 4 = on-chip temperature, as RP2350-style raw ADC counts
 int32_t  WriteFlash(uint32_t flash_addr, uint32_t data_addr, uint32_t blksize);
 
-// LASTFAULT(n) -- breakpoint.h's crash record.  The ESP32 keeps none here, so it
-// reads 0 = "none", same as a CPU with no record (Last Fault tile shows "none").
-static inline int32_t LASTFAULT(int32_t n) { (void)n; return 0; }
+// LASTFAULT(n) -- breakpoint.h's crash record, ESP32 flavor (esp32_runtime.c).
+// n: 0 = abnormal resets since power-up (0 = none), 1 = faulting PC (panics
+// only, else 0), 2 = esp_reset_reason_t of the last one (4 panic, 5 int WDT,
+// 6 task WDT, 7 other WDT, 9 brownout, 14 power glitch, 15 CPU lockup), 3 = 0.
+int32_t  LASTFAULT(int32_t n);
 
 #define TIMER  (cpu_micros())
 #define WAIT   delay_ms
