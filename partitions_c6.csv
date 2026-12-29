@@ -1,0 +1,8 @@
+# home_monitor on XIAO ESP32-C6 (4 MB flash)
+# storage = read-only FAT holding the web pages (built from bin/Examples, written
+# by `idf.py flash`). The C6 hub has no SD card; this is where the pages live.
+# Name,     Type, SubType, Offset,  Size
+nvs,        data, nvs,     0x9000,  0x6000
+phy_init,   data, phy,     0xf000,  0x1000
+factory,    app,  factory, 0x10000, 2M
+storage,    data, fat,     ,        1M

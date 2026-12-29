@@ -162,6 +162,28 @@ int      wifi_ping(uint32_t ip);
 // wifi_rssi: RSSI of the current AP connection in dBm (typically -30 to -90).
 int      wifi_rssi(void);
 
+// --- network console (one-client raw TCP server) ---
+// Byte transport for a BASIC console over WiFi; the console logic (rings,
+// Ctrl-C, which core pumps) is the caller's.  Call all of these with the wifi
+// lock held, from the context that pumps the stack.
+typedef struct {
+    int  (*room)(void);                          // free bytes the console can take now
+    void (*rx)(const uint8_t *data, int len);    // deliver received bytes (never more than room())
+    void (*event)(int connected);                // client connected (1) / gone (0); may be NULL
+} wifi_netcon_cb_t;
+// Start listening on port (once; later calls are no-ops).  0 ok / <0 error.
+int  wifi_netcon_listen(uint16_t port, const wifi_netcon_cb_t *cb);
+// 1 while a client is connected.
+int  wifi_netcon_connected(void);
+// Current client's IP, IP_ADDR format (a.b.c.d = 0xaabbccdd); 0 = none.  Pump context.
+uint32_t wifi_netcon_peer(void);
+// Queue up to len bytes to the client; returns bytes taken (0 = TCP queue full,
+// try again later), -1 if no client.
+int  wifi_netcon_write(const uint8_t *data, int len);
+// Close the current client, if any.
+void wifi_netcon_drop(void);
+void wifi_own_core(void);           // claim the cyw43 async_context for the calling core
+
 // --- BLE NUS (Nordic UART Service) ---
 // Start BLE advertising as "BASIC-W" NUS peripheral.  Call AFTER wifi_init().
 // BTstack is pumped by the same wifi_poll() call as lwIP -- no separate poll.

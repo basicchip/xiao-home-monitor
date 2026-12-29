@@ -107,19 +107,49 @@
     <div class="temp-unit"><?web last_fault_detail_str ?></div>
   </div>
   <div class="temp-card">
-    <div class="temp-label">Soil Moisture</div>
+    <div class="temp-label">Soil 1 Moisture</div>
     <div class="temp-value"><?web soil1_pct_str ?></div>
     <div class="temp-unit">%</div>
   </div>
   <div class="temp-card">
-    <div class="temp-label">Soil Raw</div>
+    <div class="temp-label">Soil 1 Raw</div>
     <div class="temp-value"><?web soil1_raw_str ?></div>
     <div class="temp-unit">&nbsp;</div>
   </div>
   <div class="temp-card">
-    <div class="temp-label">Soil Node VBUS</div>
+    <div class="temp-label">Soil 1 VBUS</div>
     <div class="temp-value"><?web soil1_vbat_str ?></div>
     <div class="temp-unit">mV</div>
+  </div>
+  <div class="temp-card">
+    <div class="temp-label">Soil 2 Moisture</div>
+    <div class="temp-value"><?web soil2_pct_str ?></div>
+    <div class="temp-unit">%</div>
+  </div>
+  <div class="temp-card">
+    <div class="temp-label">Soil 2 Raw</div>
+    <div class="temp-value"><?web soil2_raw_str ?></div>
+    <div class="temp-unit">&nbsp;</div>
+  </div>
+  <div class="temp-card">
+    <div class="temp-label">Soil 2 Battery</div>
+    <div class="temp-value"><?web soil2_vbat_str ?></div>
+    <div class="temp-unit">mV</div>
+  </div>
+  <div class="temp-card">
+    <div class="temp-label">Soil 2 Temp</div>
+    <div class="temp-value"><?web soil2_f_str ?></div>
+    <div class="temp-unit">&deg;F</div>
+  </div>
+  <div class="temp-card">
+    <div class="temp-label">Soil 2 Power Cycles</div>
+    <div class="temp-value"><?web soil2_boots_str ?></div>
+    <div class="temp-unit"><?web soil2_rst_str ?></div>
+  </div>
+  <div class="temp-card">
+    <div class="temp-label">Soil 2 Wakes</div>
+    <div class="temp-value"><?web soil2_wakes_str ?></div>
+    <div class="temp-unit">since reset</div>
   </div>
 </div>
 
@@ -136,6 +166,12 @@ function sprinklerTest() {
 }
 function sprinklerStop() {
   fetch('/?sprinkler_test_stop').then(() => alert('Stop sent'));
+}
+function nodeBreak(i) {
+  if (!confirm('Send Ctrl-C to this node\'s network console?\n\nA running program stops at the prompt; a hung one reboots into safe boot. Either way it stays stopped until reloaded or reset.')) return;
+  fetch('/?node_brk_idx=' + i)
+    .then(() => fetch('/?node_break_go'))
+    .then(() => setTimeout(() => location.reload(), 5000));
 }
 function sprinklerArm() {
   var on = document.getElementById('sprinkler_remote_arm').checked ? 1 : 0;

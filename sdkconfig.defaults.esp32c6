@@ -1,0 +1,3 @@
+# XIAO ESP32-C6: 4 MB flash, no PSRAM (pages are read into internal RAM)
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions_c6.csv"

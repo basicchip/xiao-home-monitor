@@ -1,19 +1,17 @@
-# XIAO ESP32-S3 Sense: 8 MB flash, 8 MB octal PSRAM, console on native USB
-CONFIG_IDF_TARGET="esp32s3"
-CONFIG_ESPTOOLPY_FLASHSIZE_8MB=y
-CONFIG_SPIRAM=y
-CONFIG_SPIRAM_MODE_OCT=y
+# home_monitor, common to every XIAO target.  Target-specific settings are in
+# sdkconfig.defaults.<target> (IDF applies it after this file):
+#   esp32s3 -- XIAO ESP32-S3 Sense: 8 MB flash, octal PSRAM, microSD on the Sense board
+#   esp32c6 -- XIAO ESP32-C6: 4 MB flash, no PSRAM
 CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
 
 # Later stages compile lwIP's httpd.c (raw API) from our own component --
 # core locking lets the app task call raw-API functions under LOCK_TCPIP_CORE().
 CONFIG_LWIP_TCPIP_CORE_LOCKING=y
 
-# partitions.csv: 3 MB app + 1 MB read-only FAT "storage" for the web pages
+# partitions*.csv: app + read-only FAT "storage" for the web pages
 CONFIG_PARTITION_TABLE_CUSTOM=y
-CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
 
-# Web pages on the microSD card: long file names (index.html, home_schedule.html)
+# Web pages on a microSD card or the storage partition: long file names (index.html, home_schedule.html)
 CONFIG_FATFS_LFN_HEAP=y
 CONFIG_FATFS_MAX_LFN=255
 # Page rendering (<?web ?> engine, vsnprintf) runs in the lwIP tcpip task

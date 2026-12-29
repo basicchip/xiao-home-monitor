@@ -1,6 +1,6 @@
 # xiao-home-monitor
 
-A home-monitoring hub for the **Seeed XIAO ESP32-S3** (Sense or plain) that serves its own live web dashboard. Pages are plain HTML with `<?web ?>` tags, and both the tags and `/?name` URLs resolve against the program's own C globals and functions, so there's no hand-written request routing.
+A home-monitoring hub for the **Seeed XIAO ESP32-S3** (Sense or plain) or **XIAO ESP32-C6** that serves its own live web dashboard. Pages are plain HTML with `<?web ?>` tags, and both the tags and `/?name` URLs resolve against the program's own C globals and functions, so there's no hand-written request routing.
 
 The program was first written in ARMbasic, Coridium's compiled BASIC for ARM, for the RP2350 (Pico 2 W). It was then ported to C, and this tree is that C program built with ESP-IDF.
 
@@ -9,8 +9,8 @@ The program was first written in ARMbasic, Coridium's compiled BASIC for ARM, fo
 - Reads the chip's own temperature, and accepts readings that sensor nodes push to it with `/?room_f=72` style requests.
 - Switches Shelly plugs and a Kauf bulb on a schedule or from buttons on the page.
 - Syncs time with NTP and handles local time with US or EU daylight saving.
-- Serves pages from a microSD card if one is inserted, or otherwise from a 1 MB flash partition written by `idf.py flash`.
-- Drives the XIAO Expansion Base's SSD1306 OLED from core 1, while core 0 runs the hub.
+- Serves pages from a 1 MB flash partition written by `idf.py flash`. On the S3 Sense, a microSD card takes priority if one is inserted.
+- Drives the XIAO Expansion Base's SSD1306 OLED from its own task (on core 1 of the S3; the C6 has one core).
 
 ## Web engine in brief
 
@@ -41,9 +41,18 @@ idf.py set-target esp32s3
 idf.py build flash monitor
 ```
 
+For the XIAO ESP32-C6, build in its own folder so the S3 configuration stays as it is:
+
+```
+idf.py -B build_c6 -D SDKCONFIG=sdkconfig.c6 -D IDF_TARGET=esp32c6 build
+idf.py -B build_c6 -D SDKCONFIG=sdkconfig.c6 -p COMx flash monitor
+```
+
+- Board settings are in `sdkconfig.defaults.esp32s3` (8 MB flash, PSRAM, `partitions.csv`) and `sdkconfig.defaults.esp32c6` (4 MB flash, no PSRAM, `partitions_c6.csv`).
+
 - Edit `LR_IP`, `LANAI_IP` and `KAUF_IP` near the top of `main/home_monitor.c` to match the devices on your network.
-- The XIAO needs its U.FL antenna attached. Without it the board sees around −89 dBm and won't join.
-- To use the SD card instead of flash, copy the `pages/` files onto a FAT32 card.
+- The XIAO S3 needs its U.FL antenna attached. Without it the board sees around −89 dBm and won't join. The C6 uses its on-board antenna; define `USE_EXTERNAL_ANTENNA` in `esp32_runtime.c` to switch to U.FL.
+- On the S3 Sense, to use the SD card instead of flash, copy the `pages/` files onto a FAT32 card. The C6 build has no SD support.
 
 ## Layout
 
@@ -54,9 +63,9 @@ idf.py build flash monitor
 | `shared/` | Platform-independent web engine: `<?web ?>` templating, CGI and symbol backend, local time, the `wifi.h` API |
 | `components/coridium_shim` | The Coridium runtime and `wifi.h` calls implemented on ESP-IDF (timer, NVS settings, sockets HTTP/UDP/NTP) |
 | `components/coridium_web` | lwIP httpd (IDF's copy plus a small remote-IP patch), SD and flash page serving, symbol-table generation |
-| `components/coridium_oled` | Core 1 status display on the Expansion Base |
+| `components/coridium_oled` | Status display on the Expansion Base OLED |
 | `pages/` | Dashboard HTML and CSS |
-| `tools/websym_scan.py` | DWARF to symbol-table generator (ARM and Xtensa) |
+| `tools/websym_scan.py` | DWARF to symbol-table generator (ARM, Xtensa and RISC-V) |
 
 Origin: [Coridium](https://coridium.us) ARMbasic and its C runtime.
 

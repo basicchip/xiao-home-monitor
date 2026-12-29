@@ -51,7 +51,46 @@ _XT_SIZES = {0: 0, 1: 4,                            # NONE, 32
              60: 1, 61: 2, 62: 4}                   # NDIFF8/16/32
 _orig_do_apply = RelocationHandler._do_apply_relocation
 
+# ---- RISC-V (ESP32-C6 / -C3 / -H2) relocation support ------------------------
+# pyelftools (0.33) has no RISC-V recipes either. In DWARF sections gcc emits
+# R_RISCV_32/64 (S + A) for section offsets, and ADD/SUB/SET pairs for label
+# differences (lengths, high_pc) -- the assembler can't fold those because
+# linker relaxation may move the labels. RELA: the value is in r_addend and the
+# field starts at 0, so each recipe works on what is in place.
+#   rtype: (size, op)   op: '=' S+A, '+' in-place + S+A, '-' in-place - (S+A)
+_RV_RELOCS = {0: (0, None), 1: (4, '='), 2: (8, '='),
+              33: (1, '+'), 34: (2, '+'), 35: (4, '+'), 36: (8, '+'),   # ADD8..64
+              37: (1, '-'), 38: (2, '-'), 39: (4, '-'), 40: (8, '-'),   # SUB8..64
+              43: (0, None), 51: (0, None),                             # ALIGN, RELAX
+              52: (1, '-6'), 53: (1, '=6'),                             # SUB6, SET6
+              54: (1, '='), 55: (2, '='), 56: (4, '=')}                 # SET8/16/32
+
+def _riscv_apply(self, stream, reloc, symtab):
+    rtype = reloc['r_info_type']
+    size, op = _RV_RELOCS.get(rtype, (None, None))
+    if size is None:
+        raise ELFError('websym_scan: unsupported RISC-V relocation type %d' % rtype)
+    if not op:
+        return
+    sa = symtab.get_symbol(reloc['r_info_sym'])['st_value'] + reloc['r_addend']
+    stream.seek(reloc['r_offset'])
+    inplace = int.from_bytes(stream.read(size), 'little')
+    bits = 8 * size
+    if op == '=':
+        val = sa
+    elif op == '+':
+        val = inplace + sa
+    elif op == '-':
+        val = inplace - sa
+    else:                                            # 6-bit fields: keep the top 2 bits
+        low = (sa if op == '=6' else (inplace & 0x3F) - sa) & 0x3F
+        val = (inplace & 0xC0) | low
+    stream.seek(reloc['r_offset'])
+    stream.write((val & ((1 << bits) - 1)).to_bytes(size, 'little'))
+
 def _xtensa_aware_apply(self, stream, reloc, symtab):
+    if self.elffile['e_machine'] == 'EM_RISCV':
+        return _riscv_apply(self, stream, reloc, symtab)
     if self.elffile['e_machine'] != 'EM_XTENSA':
         return _orig_do_apply(self, stream, reloc, symtab)
     rtype = reloc['r_info_type']

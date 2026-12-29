@@ -50,6 +50,8 @@ int32_t web_printf(const char *format, ...) {
 //    plain XIAO S3 has no SD slot.
 #define SD_MOUNT    "/sdcard"
 #define FLASH_MOUNT "/flash"
+// XIAO ESP32-S3 Sense board's own slot. The C6 build has no SD: pages come
+// from the storage partition only.
 #define SD_SCK   7
 #define SD_MISO  8
 #define SD_MOSI  9
@@ -57,6 +59,9 @@ int32_t web_printf(const char *format, ...) {
 static const char *s_page_root;          // NULL = no page storage mounted
 
 static int sd_mount(void) {
+#if CONFIG_IDF_TARGET_ESP32C6
+    return 0;                             // no SD slot used on the C6 hub
+#endif
     sdmmc_host_t host = SDSPI_HOST_DEFAULT();
     spi_bus_config_t bus = {
         .mosi_io_num = SD_MOSI, .miso_io_num = SD_MISO, .sclk_io_num = SD_SCK,

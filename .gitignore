@@ -4,3 +4,6 @@ managed_components/
 dependencies.lock
 sdkconfig
 main/home_creds.h
+build_c6/
+sdkconfig.c6
+sdkconfig.c6.old

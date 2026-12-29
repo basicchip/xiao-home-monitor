@@ -32,15 +32,25 @@
 static const char *TAG = "oled";
 
 // ---- XIAO Expansion Base wiring (XIAO ESP32-S3 pin numbers) ------------------
+// XIAO pins D4/D5/D1 -- same Expansion Base wiring, different GPIO per chip
+#if CONFIG_IDF_TARGET_ESP32C6
+#define OLED_SDA    22         // D4
+#define OLED_SCL    23         // D5
+#else
 #define OLED_SDA    5          // D4
 #define OLED_SCL    6          // D5
+#endif
 #define OLED_ADDR   0x3C
+#if CONFIG_IDF_TARGET_ESP32C6
+#define OLED_BTN    1          // D1 -- user button, active low
+#else
 #define OLED_BTN    2          // D1 -- user button, active low
+#endif
 #define OLED_W      128
 #define OLED_H      64
 
 // ---- HUB_IPC.bas mailbox layout (must match home_monitor.c) -------------------
-#define IPC_MAX_NODES  8
+#define IPC_MAX_NODES  16         // = home_monitor.c MAX_NODES and HUB_IPC.bas -- home_monitor writes this many records
 #define IPC_NODE_SZ    13
 #define IPC_NODES_OFF  8
 #define IPC_NO_TEMP    255
@@ -169,5 +179,9 @@ void core1_launch(void) {
     static int launched;
     if (launched) return;
     launched = 1;
+#if CONFIG_FREERTOS_UNICORE
+    xTaskCreate(oled_task, "oled", 4096, NULL, 2, NULL);               // C6: one core
+#else
     xTaskCreatePinnedToCore(oled_task, "oled", 4096, NULL, 2, NULL, 1);
+#endif
 }

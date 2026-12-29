@@ -10,6 +10,7 @@
 #include "nvs_flash.h"
 #include "nvs.h"
 #include "driver/temperature_sensor.h"
+#include "driver/gpio.h"
 #include "esp_system.h"
 #include "esp_attr.h"
 #include "esp_private/panic_internal.h"
@@ -138,8 +139,27 @@ int32_t WriteFlash(uint32_t flash_addr, uint32_t data_addr, uint32_t blksize) {
 }
 
 // ---- init: NVS + settings shadow, before home_monitor.c's setup runs --------
+// XIAO ESP32-C6 antenna RF switch: GPIO3 low powers it, GPIO14 picks the
+// antenna (low = on-board ceramic, high = U.FL). Unpowered, the radio has no
+// antenna path at all. Define USE_EXTERNAL_ANTENNA for a U.FL antenna.
+static void rf_switch_init(void) {
+#if CONFIG_IDF_TARGET_ESP32C6
+    gpio_reset_pin(GPIO_NUM_3);
+    gpio_set_direction(GPIO_NUM_3, GPIO_MODE_OUTPUT);
+    gpio_set_level(GPIO_NUM_3, 0);
+    gpio_reset_pin(GPIO_NUM_14);
+    gpio_set_direction(GPIO_NUM_14, GPIO_MODE_OUTPUT);
+#ifdef USE_EXTERNAL_ANTENNA
+    gpio_set_level(GPIO_NUM_14, 1);
+#else
+    gpio_set_level(GPIO_NUM_14, 0);
+#endif
+#endif
+}
+
 void esp32_runtime_init(void) {
     lastfault_boot();
+    rf_switch_init();
     esp_err_t err = nvs_flash_init();
     if (err == ESP_ERR_NVS_NO_FREE_PAGES || err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
         ESP_ERROR_CHECK(nvs_flash_erase());

@@ -87,6 +87,13 @@ static uint32_t str2ip(const char *s) {
 }
 static uint32_t MY_IP_NUM = 0, TUNNEL_HOST_NUM = 0;   // resolved in web_user_setup()
 
+// Run watchdog, as the .bas's WATCHDOG = HUB_WD_SEC: fed every web_user_loop()
+// pass; a hang there records the pc in LASTFAULT (exc 254) and resets.
+// RP2350 only (system_RP2350.c) -- weak, so a port without one just skips it.
+#define HUB_WD_SEC 120
+extern void run_wd_set(int32_t sec) __attribute__((weak));
+static void hub_wd_feed(void) { if (run_wd_set) run_wd_set(HUB_WD_SEC); }
+
 // Local wall clock via localtime.c (libc-free, unsigned 32-bit, good to 2106).
 // Timezone is set once in web_user_setup(): lt_tz_offset_min = STANDARD-time
 // offset (EST = -300), lt_dst_rule = LT_DST_US. Returns 0 until NTP syncs.
@@ -96,6 +103,19 @@ static uint32_t MY_IP_NUM = 0, TUNNEL_HOST_NUM = 0;   // resolved in web_user_se
 static uint32_t local_time(void) {
     uint32_t u = wifi_get_time();
     return u ? lt_local_seconds(u) : 0;
+}
+
+// Board Clock card on home_diag.html -- e.g. "2026-11-04 10:42:07 Wed"
+char *local_clock_str(void) {
+    static const char wd[7][4] = { "Sun","Mon","Tue","Wed","Thu","Fri","Sat" };
+    static char buf[32];
+    uint32_t u = wifi_get_time();
+    lt_tm_t t;
+    if (!u) return "not synced";
+    lt_localtime(u, &t);
+    sprintf(buf, "%d-%02d-%02d %02d:%02d:%02d %s", t.year, t.mon, t.mday,
+            t.hour, t.min, t.sec, wd[t.wday % 7]);
+    return buf;
 }
 
 // ---- sunset-based "on" time -- when a zone's on_sunset flag is set, its
@@ -145,6 +165,55 @@ static char *fmt_pressure(int t, char *buf) {
 char *lanai_p_str(void) {
     static char buf[20];
     return fmt_pressure(lanai_p, buf);
+}
+
+// ---- soil2: XIAO ESP32-C6 soil node (esp32/soil_node). It wakes hourly,
+// pushes /?soil2_pct= /?soil2_raw= /?soil2_vbat= /?soil2_rssi=, then calls
+// /?soil2_checkin and goes back to deep sleep -- same contract as soil1 in
+// home_monitor.bas. raw is in RP2040 12-bit counts; vbat is battery mV.
+// SOIL_UNKNOWN until the first push, shown as "?" by the *_str tiles. ----
+#define SOIL_UNKNOWN (-999)
+// soil1: LPC812/WKT-powered RP2040W node (soil_moisture.bas) -- pushes
+// /?soil1_pct= /?soil1_raw= /?soil1_vbat= (VBUS-VSYS mV) /?soil1_rssi=, then
+// /?soil1_checkin, then powers off. Same contract as soil2.
+int soil1_pct  = SOIL_UNKNOWN;
+int soil1_raw  = SOIL_UNKNOWN;
+int soil1_vbat = SOIL_UNKNOWN;
+int soil1_rssi = -999;          // NODE_RSSI_UNKNOWN -- it's powered off when polled
+int soil2_pct  = SOIL_UNKNOWN;
+int soil2_raw  = SOIL_UNKNOWN;
+int soil2_vbat = SOIL_UNKNOWN;
+int soil2_rssi = -999;          // NODE_RSSI_UNKNOWN -- pushed, the node is asleep when polled
+int soil2_f     = SOIL_UNKNOWN; // MCP9800 air temp on the node, deg F
+int soil2_boots = SOIL_UNKNOWN; // node's reset count (its NVS)
+int soil2_rst   = SOIL_UNKNOWN; // node's last esp_reset_reason_t
+int soil2_wakes = SOIL_UNKNOWN; // deep-sleep wakes since that reset
+static char *soil_str(int v, char *buf) {
+    if (v == SOIL_UNKNOWN) return "?";
+    sprintf(buf, "%d", v);
+    return buf;
+}
+char *soil1_pct_str(void)  { static char buf[12]; return soil_str(soil1_pct, buf); }
+char *soil1_raw_str(void)  { static char buf[12]; return soil_str(soil1_raw, buf); }
+char *soil1_vbat_str(void) { static char buf[12]; return soil_str(soil1_vbat, buf); }
+char *soil2_pct_str(void)  { static char buf[12]; return soil_str(soil2_pct, buf); }
+char *soil2_raw_str(void)  { static char buf[12]; return soil_str(soil2_raw, buf); }
+char *soil2_vbat_str(void) { static char buf[12]; return soil_str(soil2_vbat, buf); }
+char *soil2_f_str(void)     { static char buf[12]; return soil_str(soil2_f, buf); }
+char *soil2_boots_str(void) { static char buf[12]; return soil_str(soil2_boots, buf); }
+char *soil2_wakes_str(void) { static char buf[12]; return soil_str(soil2_wakes, buf); }
+char *soil2_rst_str(void) {
+    static char buf[12];
+    switch (soil2_rst) {
+    case SOIL_UNKNOWN: return "?";
+    case 1: return "power-on";
+    case 2: return "ext pin";
+    case 3: return "OTA / sw";
+    case 4: return "panic";
+    case 5: case 6: case 7: return "watchdog";
+    case 9: return "BROWNOUT";
+    }
+    return soil_str(soil2_rst, buf);   // other esp_reset_reason_t code
 }
 
 // ---- web-exposed light/bulb states (read by page; written by on/off CGI) ----
@@ -267,16 +336,26 @@ static uint32_t settings[64];
 #define DISCOVERY_MS         500000     // collection window after broadcast, in us (TIMER units)
 #define DISCOVERY_EVERY      60000000   // steady-state re-broadcast interval once >=1 node known, in us (60 sec)
 #define DISCOVERY_EVERY_FAST 5000000    // re-broadcast interval while NO node has responded yet, in us (5 sec)
-#define MAX_NODES            8
+#define MAX_NODES            16   // 8 filled up (7 sensors + a stray MONITOR) and push nodes were dropped
 // NODE_MISS_LIMIT -- consecutive discovery rounds a node can go unanswered
 // before shownodes() would consider it down. The node list itself is sticky
 // (a node is NEVER dropped just for missing one round -- UDP drops packets
 // easily). NOT consulted by poll_node_rssi() -- see that function's own doc.
 #define NODE_MISS_LIMIT 3
 
+// PUSH_MISS_LIMIT -- same, for a node that registers by checking in on its
+// own push (node_push[i] = 1: the deep-sleeping soil node) rather than by
+// answering MONITOR. It sleeps through every broadcast; 150 rounds x
+// DISCOVERY_EVERY (60 s) = 2.5 h, i.e. down only after two missed hourly
+// check-ins. Matches home_monitor.bas.
+#define PUSH_MISS_LIMIT 150
+
 static char     node_role[MAX_NODES][16];
 static uint32_t node_ip[MAX_NODES];
 static int      node_miss[MAX_NODES];
+static int      node_push[MAX_NODES];   // 1 = registered by a *_checkin push, not by MONITOR
+static volatile uint32_t soil1_checkin_ip;  // set by soil1_checkin() (CGI), consumed by web_user_loop()
+static volatile uint32_t soil2_checkin_ip;  // same, for soil2_checkin()
 static int      node_count = 0;
 static uint32_t last_discover_us = 0;
 
@@ -350,7 +429,9 @@ char *last_fault_str(void) {
 char *last_fault_detail_str(void) {
     static char buf[40];
     if (!LASTFAULT(0)) return "since power-up";
-    sprintf(buf, "exc %d, %d since power-up", LASTFAULT(2), LASTFAULT(0));
+    if (LASTFAULT(2) == 254) sprintf(buf, "watchdog, %d since power-up", LASTFAULT(0));
+    else if (LASTFAULT(2) == 255) sprintf(buf, "watchdog, SysTick stuck in stage %d", LASTFAULT(1));
+    else sprintf(buf, "exc %d, %d since power-up", LASTFAULT(2), LASTFAULT(0));
     return buf;
 }
 
@@ -431,7 +512,9 @@ void poll(void) {
     avg_latency_ms += (last_latency_ms - avg_latency_ms) / latency_count;
 
     update_board_temp();
-    node_rssi = wifi_rssi();
+    // node_rssi is NOT read here: poll() runs inside the page render, and the
+    // RP2350 rssi read takes/drops wifi_lock -- the 12-27 pbuf_free HardFault on
+    // the .bas hub. web_user_loop() refreshes it instead.
 
     uint32_t now_ms = TIMER / 1000;
     if (hist_count == 0 || (uint32_t)(now_ms - last_sample_ms) >= (uint32_t)SAMPLE_MS) {
@@ -548,6 +631,35 @@ static void discover_nodes(void) {
     }
 }
 
+// ---- register (or refresh) a node that checked in on its own push.
+// web_user_loop() only, never from the CGI callback itself. ----
+static void register_push_node(const char *role, uint32_t ip) {
+    for (int i = 0; i < node_count; i++) {
+        if (!strcmp(node_role[i], (char *)role)) {
+            node_ip[i] = ip; node_miss[i] = 0; node_push[i] = 1;
+            return;
+        }
+    }
+    if (node_count < MAX_NODES) {
+        strncpy(node_role[node_count], (char *)role, sizeof(node_role[0]) - 1);
+        node_role[node_count][sizeof(node_role[0]) - 1] = 0;
+        node_ip[node_count]   = ip;
+        node_miss[node_count] = 0;
+        node_push[node_count] = 1;
+        node_count++;
+    }
+}
+
+// ---- web SUB: /?soil2_checkin -- the soil node calls this right after its
+// pushes so it shows in shownodes() without staying awake to hear MONITOR.
+// CGI context: only note who called; web_user_loop() does the rest. ----
+void soil1_checkin(void) {
+    soil1_checkin_ip = wifi_http_remote_ip();
+}
+void soil2_checkin(void) {
+    soil2_checkin_ip = wifi_http_remote_ip();
+}
+
 // ---- look up a discovered node's IP by its role string (see discover_nodes()
 // above) -- 0 if that role hasn't answered a MONITOR broadcast yet. Used for
 // sensor_motion.bas, which has no fixed IP configured like the Shelly/Kauf
@@ -626,6 +738,10 @@ static void poll_node_rssi(void) {
         int ok = wifi_http_get(node_ip[i], 80, "/?node_rssi", "", http_buf, sizeof(http_buf)) == 0;
         char *eq = ok ? strchr(http_buf, '=') : NULL;
         node_rssi_val[i] = eq ? parse_int(eq + 2) : NODE_RSSI_UNKNOWN;
+        // The soil node is asleep here -- fall back to the RSSI it pushed on
+        // its last wake (still unknown until the first push lands).
+        if (!eq && !strcmp(node_role[i], "soil1_pct")) node_rssi_val[i] = soil1_rssi;
+        if (!eq && !strcmp(node_role[i], "soil2_pct")) node_rssi_val[i] = soil2_rssi;
     }
 }
 
@@ -838,7 +954,7 @@ static void load_settings(void) {
 #ifndef IPC_ADDR                // a port can relocate the mailbox (ESP32: a RAM buffer)
 #define IPC_ADDR       0x20080000u
 #endif
-#define IPC_MAX_NODES  8
+#define IPC_MAX_NODES  16   // = MAX_NODES, matches HUB_IPC.bas
 #define IPC_NODE_SZ    13
 #define IPC_NODES_OFF  8
 #define IPC_NO_TEMP    255
@@ -885,7 +1001,7 @@ static void write_shared_status(void) {
         if (rlen > IPC_NODE_SZ - 3) rlen = IPC_NODE_SZ - 3;
         for (int j = 0; j < rlen; j++) wr_byte(addr + j, (uint8_t)disp[j]);
         wr_byte(addr + rlen, 0);
-        wr_byte(addr + IPC_NODE_SZ - 2, node_miss[i] < NODE_MISS_LIMIT ? 1 : 0);
+        wr_byte(addr + IPC_NODE_SZ - 2, node_miss[i] < (node_push[i] ? PUSH_MISS_LIMIT : NODE_MISS_LIMIT) ? 1 : 0);
         wr_byte(addr + IPC_NODE_SZ - 1, (uint8_t)tb);
     }
 
@@ -917,6 +1033,7 @@ void web_user_setup(void) {
     load_settings();
 
     web_wifi_join(WIFI_SSID, WIFI_PASS);
+    if (wifi_ip_int()) MY_IP_NUM = wifi_ip_int();   // as the .bas's ENET_GETIP -- MY_IP is only the fallback
     wifi_ntp_sync("pool.ntp.org");
     last_trend_sec    = wifi_get_time();   // needs NTP synced first
     last_ntp_sync_sec = last_trend_sec;
@@ -935,10 +1052,14 @@ void web_user_setup(void) {
 
     discover_nodes();
     last_discover_us = TIMER;
+    hub_wd_feed();
 }
 
 // ---- periodic work: called ~once a second while serving ----
 void web_user_loop(void) {
+    hub_wd_feed();
+    node_rssi = wifi_rssi();   // here, never from poll() (a web-called sub)
+
     // wifi_ntp_sync() in web_user_setup() is a single attempt right after
     // web_wifi_join() -- if it loses that race (or the query just drops),
     // wifi_get_time() returns a flat 0 forever, nothing ever retries, and
@@ -972,6 +1093,17 @@ void web_user_loop(void) {
     if (rssi_refresh_requested) {
         poll_node_rssi();
         rssi_refresh_requested = 0;
+    }
+
+    if (soil1_checkin_ip) {
+        uint32_t ip = soil1_checkin_ip;
+        soil1_checkin_ip = 0;
+        register_push_node("soil1_pct", ip);
+    }
+    if (soil2_checkin_ip) {
+        uint32_t ip = soil2_checkin_ip;
+        soil2_checkin_ip = 0;
+        register_push_node("soil2_pct", ip);
     }
 
     check_sched(&shelly_cmd, &lr_last_min,    lr_sched,    lr_on_hr,    lr_on_mn,    lr_off_hr,    lr_off_mn,    lr_on_sunset,    1, 2);

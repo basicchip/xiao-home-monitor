@@ -6,6 +6,7 @@
 // Pages are served from the lwIP tcpip task in the meantime -- the same
 // arrangement as the RP2350, where httpd runs from the SysTick interrupt.
 
+#include "sdkconfig.h"
 #include "csample_runtime.h"
 #include "../shared/web_runtime.h"
 
@@ -27,7 +28,7 @@ static void tracked_wait(uint32_t ms) {
 
 void app_main(void) {
     esp32_runtime_init();
-    printf("\nC web server -- ESP32-S3\n");
+    printf("\nC web server -- " CONFIG_IDF_TARGET "\n");
     esp32_pages_mount();
     web_user_setup();
     s_last_wait_update_us = cpu_micros();
