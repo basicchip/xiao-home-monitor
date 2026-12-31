@@ -1,0 +1,18 @@
+# Seeed XIAO ESP32-C6: 4 MB flash, console on the native USB Serial/JTAG
+CONFIG_IDF_TARGET="esp32c6"
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+
+# Boot fast: every wake is a fresh boot, so time spent here is battery spent.
+CONFIG_BOOTLOADER_SKIP_VALIDATE_IN_DEEP_SLEEP=y
+CONFIG_BOOTLOADER_LOG_LEVEL_WARN=y
+CONFIG_ESP_SYSTEM_PANIC_PRINT_REBOOT=y
+
+# Two OTA slots of 1.94 MB (app ~1.1 MB) -- see partitions.csv
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+
+# OTA from a LAN server over plain HTTP on the LAN; a new image must prove itself
+# (pushes reach the hub) or the next boot rolls back to the old one
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
+CONFIG_ESP_HTTPS_OTA_ALLOW_HTTP=y

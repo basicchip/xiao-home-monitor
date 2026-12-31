@@ -1,0 +1,6 @@
+# XIAO ESP32-C6, 4 MB: two OTA app slots (app is ~1.1 MB) + otadata.
+# Name,   Type, SubType, Offset,   Size
+nvs,      data, nvs,     0x9000,   0x5000
+otadata,  data, ota,     0xe000,   0x2000
+ota_0,    app,  ota_0,   0x10000,  0x1F0000
+ota_1,    app,  ota_1,   0x200000, 0x1F0000

@@ -54,6 +54,33 @@ idf.py -B build_c6 -D SDKCONFIG=sdkconfig.c6 -p COMx flash monitor
 - The XIAO S3 needs its U.FL antenna attached. Without it the board sees around −89 dBm and won't join. The C6 uses its on-board antenna; define `USE_EXTERNAL_ANTENNA` in `esp32_runtime.c` to switch to U.FL.
 - On the S3 Sense, to use the SD card instead of flash, copy the `pages/` files onto a FAT32 card. The C6 build has no SD support.
 
+## Soil sensor node (`soil_node/`)
+
+A solar-powered soil moisture and temperature sensor on a **XIAO ESP32-C6** that reports to the hub. It's a separate ESP-IDF project.
+
+The first version of this sensor needed two chips: an LPC812 sleeping in deep power-down to switch a Raspberry Pi Pico W on once an hour. The C6 has a real deep sleep, so it does the whole job on its own.
+
+Each hour it:
+
+- wakes from deep sleep and powers the soil sensor and MCP9800 from GPIO pins, so they draw nothing while it sleeps
+- reads soil moisture, temperature and battery voltage
+- rejoins Wi-Fi with the saved channel and access point (much faster than a scan)
+- checks a LAN web server for newer firmware, installs it, and rolls back if the new image can't reach the hub
+- pushes its readings and boot/reset/wake counters to the hub, then sleeps (4 hours when the battery is low)
+
+For 10 minutes after power-up it cycles every 15 seconds, so it can be checked while it's being placed.
+
+```
+cd soil_node
+cp main/home_creds.example.h main/home_creds.h    # SSID / password, optional HUB_IP and OTA_HOST
+idf.py build
+idf.py -p COMx flash monitor
+```
+
+Wiring and calibration (`SOIL_DRY_RAW`, `SOIL_WET_RAW`) are described at the top of `main/soil_node.c`. Over-the-air updates use plain HTTP with no image signature, which is fine on a home LAN you trust; anyone on that network could serve a node firmware.
+
+Write-up: [2nd hacked solar light using ESP32-C6 for soil temp and moisture](https://www.coridium.us/coridium/blog/solar-soil-sensor-esp32-c6)
+
 ## Layout
 
 | Path | Contents |
@@ -66,6 +93,7 @@ idf.py -B build_c6 -D SDKCONFIG=sdkconfig.c6 -p COMx flash monitor
 | `components/coridium_oled` | Status display on the Expansion Base OLED |
 | `pages/` | Dashboard HTML and CSS |
 | `tools/websym_scan.py` | DWARF to symbol-table generator (ARM, Xtensa and RISC-V) |
+| `soil_node/` | Solar soil moisture and temperature sensor node for the XIAO ESP32-C6 (separate ESP-IDF project) |
 
 Origin: [Coridium](https://coridium.us) ARMbasic and its C runtime.
 
