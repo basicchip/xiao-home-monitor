@@ -1,0 +1,12 @@
+[Unit]
+Description=Home alerts: LAN UDP 52010 -> Pushover + email (alert.py)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 %h/alert/alert.py --listen
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

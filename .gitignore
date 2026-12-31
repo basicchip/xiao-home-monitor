@@ -7,3 +7,5 @@ main/home_creds.h
 build_c6/
 sdkconfig.c6
 sdkconfig.c6.old
+tools/alert/alert.ini
+tools/alert/alert.log

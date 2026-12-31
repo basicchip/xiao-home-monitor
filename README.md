@@ -85,6 +85,32 @@ Wiring and calibration (`SOIL_DRY_RAW`, `SOIL_WET_RAW`) are described at the top
 
 Write-up: [2nd hacked solar light using ESP32-C6 for soil temp and moisture](https://www.coridium.us/coridium/blog/solar-soil-sensor-esp32-c6)
 
+## Alert relay (`tools/alert/`)
+
+The hub has no internet services of its own, so leak alarms go to `alert.py`, a small Python 3 script (standard library only) on any always-on Linux box on the LAN, such as a Raspberry Pi. It listens for the hub's UDP lines and forwards them:
+
+| Line | Pushover priority | Email |
+| --- | --- | --- |
+| `ALERT <text>` | emergency: siren, repeats every 30 s until acknowledged | yes, plus a second email if not acknowledged within 10 minutes |
+| `WARN <text>` | high | yes |
+| `INFO <text>` | normal | no |
+
+It only accepts datagrams from the LAN subnet, replies `OK`, and drops a repeat of the same text within 5 minutes (the hub re-sends while a sensor stays wet). Email-to-SMS gateways are no longer dependable, which is why it uses Pushover (one-time purchase) for the phone.
+
+Setup:
+
+```
+mkdir ~/alert && cp tools/alert/alert.py ~/alert/
+cp tools/alert/alert.ini.example ~/alert/alert.ini && chmod 600 ~/alert/alert.ini
+# fill in pushover_token / pushover_user, and smtp_* for email
+python3 ~/alert/alert.py --test
+cp tools/alert/alert.service ~/.config/systemd/user/
+systemctl --user enable --now alert.service
+loginctl enable-linger $USER      # start at boot without a login
+```
+
+Point the hub at it with `ALERT_IP` / `ALERT_PORT` in `main/home_creds.h` (default 192.168.1.252:52010). `alert.py "text"` also sends an alert from the command line, so other scripts can use it.
+
 ## Layout
 
 | Path | Contents |
@@ -96,6 +122,7 @@ Write-up: [2nd hacked solar light using ESP32-C6 for soil temp and moisture](htt
 | `components/coridium_web` | lwIP httpd (IDF's copy plus a small remote-IP patch), SD and flash page serving, symbol-table generation |
 | `components/coridium_oled` | Status display on the Expansion Base OLED |
 | `pages/` | Dashboard HTML and CSS |
+| `tools/alert/` | Alert relay for a Linux box on the LAN: leak alarms to Pushover and email |
 | `tools/websym_scan.py` | DWARF to symbol-table generator (ARM, Xtensa and RISC-V) |
 | `soil_node/` | Solar soil moisture and temperature sensor node for the XIAO ESP32-C6 (separate ESP-IDF project) |
 

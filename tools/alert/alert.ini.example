@@ -1,0 +1,21 @@
+; Copy to alert.ini beside alert.py, chmod 600, never commit. Values with special characters: wrap in double quotes.
+[alert]
+; From pushover.net: your User Key (dashboard) and an Application API Token (Create an Application).
+pushover_token =
+pushover_user  =
+emergency_sound = siren
+; minutes before an unacknowledged emergency is emailed
+escalate_min = 10
+
+; Optional email. Leave smtp_host blank to skip email.
+smtp_host =
+smtp_port = 465
+smtp_user =
+smtp_pass =
+smtp_from =
+; comma-separated
+email_to  =
+
+; Listener (defaults shown)
+port = 52010
+lan  = 192.168.1.0/24
