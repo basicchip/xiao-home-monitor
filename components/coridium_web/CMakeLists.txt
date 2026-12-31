@@ -36,6 +36,7 @@ target_compile_definitions(${COMPONENT_LIB} PRIVATE
     LWIP_HTTPD_SUPPORT_POST=0
     USE_WIFI=1
     WEB_PRINTF_EXTERNAL=1
+    PAGE_BUF_SZ=65536       # web_template.h default is 32 KB (RP2350W RAM); 286 KB free here
 )
 target_compile_options(${COMPONENT_LIB} PRIVATE -Wno-error -Wno-format -Wno-unused-function -Wno-unused-variable)
 
@@ -64,7 +65,8 @@ target_sources(${COMPONENT_LIB} PRIVATE "${WEBSYM_OUT}")
 set(PAGES_SRC "${CMAKE_CURRENT_LIST_DIR}/../../pages")
 set(PAGES_DIR "${CMAKE_BINARY_DIR}/pages")
 foreach(p index.html home_monitor.html home_monitor.css home_schedule.html
-          home_signal.html home_trends.html home_diag.html)
+          home_trends.html home_diag.html home_nodes.html home_sensors.html
+          home_tools.html)
     configure_file("${PAGES_SRC}/${p}" "${PAGES_DIR}/${p}" COPYONLY)
 endforeach()
 fatfs_create_rawflash_image(storage "${PAGES_DIR}" FLASH_IN_PROJECT)

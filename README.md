@@ -8,6 +8,8 @@ The program was first written in ARMbasic, Coridium's compiled BASIC for ARM, fo
 
 - Reads the chip's own temperature, and accepts readings that sensor nodes push to it with `/?room_f=72` style requests.
 - Switches Shelly plugs and a Kauf bulb on a schedule or from buttons on the page.
+- Raises leak alarms: battery leak sensors report with `/?leak_id=` `/?leak_wet=` `/?leak_mv=` `/?leak_report`, and the hub sends one-line UDP alerts (`ALERT Water detected: kitchen sink`, `INFO`, `WARN` for low battery or a silent sensor) to a relay on the LAN that forwards them to phone push and email. `leak_report` is refused over the tunnel, so a stray request can't raise an alarm.
+- Dashboard pages: Home, Schedule, Trends, and Diag with four tabs (Hub, Nodes, Sensors, Tools), sized for a phone.
 - Syncs time with NTP and handles local time with US or EU daylight saving.
 - Serves pages from a 1 MB flash partition written by `idf.py flash`. On the S3 Sense, a microSD card takes priority if one is inserted.
 - Drives the XIAO Expansion Base's SSD1306 OLED from its own task (on core 1 of the S3; the C6 has one core).
@@ -28,6 +30,8 @@ The program was first written in ARMbasic, Coridium's compiled BASIC for ARM, fo
 | `/?lr_on` | Call a function | `lr_on called` |
 
 Every non-`static` global and function in `main/home_monitor.c` is exposed. At build time `tools/websym_scan.py` reads the DWARF debug info in the compiled object and generates the symbol table, so there's no on-chip compiler and no registration code. Mark anything `static` to hide it.
+
+A page with `<?web ?>` tags renders into one buffer, 64 KB in this build (`PAGE_BUF_SZ`); a page whose source is larger is served as-is with its tags unrendered.
 
 Web functions run in lwIP's tcpip task, so they must not block. If a function needs to do network work, have it set a flag and do the work in `web_user_loop()`.
 

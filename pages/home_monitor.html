@@ -31,6 +31,14 @@
   <a href="/home_diag.html">Diag</a>
 </nav>
 
+<?web if leak_count ?>
+<div class="card" style="border:3px solid #e74c3c">
+  <h2 style="color:#e74c3c">&#9888; Water detected</h2>
+  <?web showleaks ?>
+  <button class="btn btn-off" onclick="go('leak_clear')">Clear</button>
+</div>
+<?web endif ?>
+
 <div class="temp-grid">
   <div class="temp-card">
     <div class="temp-label">Living Room</div>

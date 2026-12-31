@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="refresh" content="60">
-  <title>Diagnostics</title>
+  <title>Diag: Hub</title>
   <link rel="stylesheet" href="/home_monitor.css">
   <style>
     nav { display: flex; gap: .5em; margin-bottom: .9em; }
@@ -15,13 +15,16 @@
       text-decoration: none; box-shadow: 0 1px 4px rgba(0,0,0,.08);
     }
     nav a.active { background: #27ae60; color: #fff; }
+    nav.sub { gap: .3em; margin-top: -.4em; }
+    nav.sub a { padding: .3em; font-size: .78em; background: none; box-shadow: none; color: #888; border-bottom: 2px solid transparent; border-radius: 0; }
+    nav.sub a.active { background: none; color: #27ae60; border-bottom-color: #27ae60; }
   </style>
 </head>
 <body>
 
 <?web poll ?>
 
-<h1>Diagnostics</h1>
+<h1>Diag: Hub</h1>
 
 <nav>
   <a href="/home_monitor.html">Home</a>
@@ -29,31 +32,12 @@
   <a href="/home_trends.html">Trends</a>
   <a href="/home_diag.html" class="active">Diag</a>
 </nav>
-
-<div class="card">
-  <h2>Sensor Nodes</h2>
-  <?web shownodes ?>
-</div>
-
-<div class="card">
-  <h2>Sprinkler Remote Test</h2>
-  <p style="font-size:.8em;color:#999;margin-bottom:.6em">Reaches sprinkler.bas through this hub -- works over the tunnel from cellular, no home WiFi needed.</p>
-  <p style="font-size:.85em;margin-bottom:.6em">Remote lock: <b><?web sprinkler_remote_str ?></b></p>
-  <label style="display:flex;align-items:center;gap:.5em;font-size:.8em;color:#999;margin-bottom:.6em">
-    <input type="checkbox" id="sprinkler_remote_arm" onchange="sprinklerArm()" <?web if sprinkler_remote_enabled ?>checked<?web endif ?>>
-    Arm remote control (only takes effect on home WiFi -- ignored over the tunnel)
-  </label>
-  <div class="sched-row" style="display:flex;gap:.5em;align-items:center;padding:.4em 0">
-    <span class="sched-label" style="width:3.5em;font-size:.8em;color:#999">Zone</span>
-    <input type="number" id="sprinkler_zone" min="1" max="7" value="1" style="width:3.5em;padding:.3em;border:1px solid #ddd;border-radius:6px;text-align:center">
-    <span class="sched-label" style="width:3.5em;font-size:.8em;color:#999">Min</span>
-    <input type="number" id="sprinkler_min" min="1" max="60" value="5" style="width:3.5em;padding:.3em;border:1px solid #ddd;border-radius:6px;text-align:center">
-  </div>
-  <div style="display:flex;gap:.5em;margin-top:.6em">
-    <button class="btn" style="background:#2980b9;color:#fff;flex:1;padding:.5em" onclick="sprinklerTest()">Test</button>
-    <button class="btn" style="background:#e74c3c;color:#fff;flex:1;padding:.5em" onclick="sprinklerStop()">Stop</button>
-  </div>
-</div>
+<nav class="sub">
+  <a href="/home_diag.html" class="active">Hub</a>
+  <a href="/home_nodes.html">Nodes</a>
+  <a href="/home_sensors.html">Sensors</a>
+  <a href="/home_tools.html">Tools</a>
+</nav>
 
 <div class="temp-grid">
   <div class="temp-card">
@@ -106,79 +90,8 @@
     <div class="temp-value"><?web last_fault_str ?></div>
     <div class="temp-unit"><?web last_fault_detail_str ?></div>
   </div>
-  <div class="temp-card">
-    <div class="temp-label">Soil 1 Moisture</div>
-    <div class="temp-value"><?web soil1_pct_str ?></div>
-    <div class="temp-unit">%</div>
-  </div>
-  <div class="temp-card">
-    <div class="temp-label">Soil 1 Raw</div>
-    <div class="temp-value"><?web soil1_raw_str ?></div>
-    <div class="temp-unit">&nbsp;</div>
-  </div>
-  <div class="temp-card">
-    <div class="temp-label">Soil 1 VBUS</div>
-    <div class="temp-value"><?web soil1_vbat_str ?></div>
-    <div class="temp-unit">mV</div>
-  </div>
-  <div class="temp-card">
-    <div class="temp-label">Soil 2 Moisture</div>
-    <div class="temp-value"><?web soil2_pct_str ?></div>
-    <div class="temp-unit">%</div>
-  </div>
-  <div class="temp-card">
-    <div class="temp-label">Soil 2 Raw</div>
-    <div class="temp-value"><?web soil2_raw_str ?></div>
-    <div class="temp-unit">&nbsp;</div>
-  </div>
-  <div class="temp-card">
-    <div class="temp-label">Soil 2 Battery</div>
-    <div class="temp-value"><?web soil2_vbat_str ?></div>
-    <div class="temp-unit">mV</div>
-  </div>
-  <div class="temp-card">
-    <div class="temp-label">Soil 2 Temp</div>
-    <div class="temp-value"><?web soil2_f_str ?></div>
-    <div class="temp-unit">&deg;F</div>
-  </div>
-  <div class="temp-card">
-    <div class="temp-label">Soil 2 Power Cycles</div>
-    <div class="temp-value"><?web soil2_boots_str ?></div>
-    <div class="temp-unit"><?web soil2_rst_str ?></div>
-  </div>
-  <div class="temp-card">
-    <div class="temp-label">Soil 2 Wakes</div>
-    <div class="temp-value"><?web soil2_wakes_str ?></div>
-    <div class="temp-unit">since reset</div>
-  </div>
 </div>
 
-<footer>Pico 2 W &mdash; ARMbasic &middot; <a href="/home_signal.html">Signal</a></footer>
-
-<script>
-function sprinklerTest() {
-  var z = document.getElementById('sprinkler_zone').value | 0;
-  var m = document.getElementById('sprinkler_min').value | 0;
-  fetch('/?sprinkler_test_zone=' + z)
-    .then(() => fetch('/?sprinkler_test_min=' + m))
-    .then(() => fetch('/?sprinkler_test_go'))
-    .then(() => alert('Zone ' + z + ' test sent'));
-}
-function sprinklerStop() {
-  fetch('/?sprinkler_test_stop').then(() => alert('Stop sent'));
-}
-function nodeBreak(i) {
-  if (!confirm('Send Ctrl-C to this node\'s network console?\n\nA running program stops at the prompt; a hung one reboots into safe boot. Either way it stays stopped until reloaded or reset.')) return;
-  fetch('/?node_brk_idx=' + i)
-    .then(() => fetch('/?node_break_go'))
-    .then(() => setTimeout(() => location.reload(), 5000));
-}
-function sprinklerArm() {
-  var on = document.getElementById('sprinkler_remote_arm').checked ? 1 : 0;
-  fetch('/?sprinkler_remote_arm=' + on)
-    .then(() => fetch('/?sprinkler_remote_set'))
-    .then(() => location.reload());
-}
-</script>
+<footer>Pico 2 W &mdash; ARMbasic</footer>
 </body>
 </html>

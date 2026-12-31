@@ -27,7 +27,7 @@
 static const char *TAG = "web";
 
 // ---- web_printf ---------------------------------------------------------------
-#define PAGE_BUF_SZ 16384                // must match web_template.c
+// PAGE_BUF_SZ: web_template.h, set to 64 KB for this build in CMakeLists.txt
 
 int32_t web_printf(const char *format, ...) {
     int room = PAGE_BUF_SZ - web_out;     // bounded, unlike the ARM version

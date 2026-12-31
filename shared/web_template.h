@@ -7,6 +7,20 @@
 // lists it explicitly, but the GUI/CLI walker keys off the header).
 #include <stdint.h>
 
+// Rendered-page buffer. A <?web ?> page whose SOURCE is PAGE_BUF_SZ or more is
+// served raw (tags unrendered); rendered output stops at PAGE_BUF_SZ - 1.
+// 32 KB fits the RP2350W's core 0 RAM (384 KB, ~43 KB left for the stack);
+// a build with RAM to spare overrides it (the ESP32 hub sets 64 KB in
+// coridium_web/CMakeLists.txt).
+#ifndef PAGE_BUF_SZ
+#define PAGE_BUF_SZ   32768
+#endif
+// Unbounded writers (WPRINTF, the ARM web_printf: printf.c's f_sprintf has no
+// length limit) only START below PAGE_BUF_SZ - 1; one call may run past it, into
+// this slack, and is then cut back. One call's output must stay under this --
+// easy, since a BASIC string is at most 256 bytes.
+#define PAGE_BUF_SLACK 2048
+
 // ---- symbol-backend contract -----------------------------------------------
 // The <?web ?> engine is symbol-source-agnostic: it resolves names through the
 // two functions below, which EACH BUILD supplies for its own table --
@@ -65,12 +79,12 @@ int32_t web_iload(uint32_t addr, uint16_t type);     // sized + signed int load
 void    web_istore(uint32_t addr, uint16_t type, int32_t v);
 
 // web_printf -- append formatted text into the page at the current cursor (the C
-// analog of BASIC's WPRINTF built-in).  Same format specifiers as sprintf; no
-// bound, so a page's total output must stay under the page buffer.  A C "web sub"
+// analog of BASIC's WPRINTF built-in).  Same format specifiers as sprintf.
+// Output past PAGE_BUF_SZ - 1 is dropped (see PAGE_BUF_SLACK).  A C "web sub"
 // (a callable in the symbol table) calls this to emit a block into the page.
 int32_t web_printf(const char *fmt, ...);
 
-extern char page_buf[];                              // the rendered page (served by fat_serve)
+extern char page_buf[];                              // the rendered page (served by fat_serve), PAGE_BUF_SZ + PAGE_BUF_SLACK
 extern int  web_out;                                 // shared write cursor into page_buf (WPRINTF appends here)
 
 int  web_has_tag(const char *s, int len);            // does this page contain a <?web tag?

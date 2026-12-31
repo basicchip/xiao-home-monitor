@@ -50,7 +50,7 @@
 #include <stdint.h>
 #include "web_template.h"           // our own public decls (match the defs below)
 
-#define PAGE_BUF_SZ   16384         // one rendered page
+// PAGE_BUF_SZ / PAGE_BUF_SLACK: web_template.h
 #define MAX_IF_DEPTH  8
 
 // sym_t, the SYM_* masks, and the sym_lookup_at()/call_basic() backend contract
@@ -72,7 +72,7 @@ static inline uint32_t rd32(const uint8_t *p){ return (uint32_t)p[0] | ((uint32_
 // writes directly into page_buf+web_out via f_sprintf instead -- it shares the
 // same cursor, so its output interleaves correctly with the scan.
 // ===========================================================================
-char page_buf[PAGE_BUF_SZ];
+char page_buf[PAGE_BUF_SZ + PAGE_BUF_SLACK];
 int  web_out;                                   // current write index into page_buf
 
 static void web_putc(char c) { if (web_out < PAGE_BUF_SZ - 1) page_buf[web_out++] = c; }
@@ -83,8 +83,8 @@ static void emit_flt(float v)         { char b[24]; sprintf(b, "%f", v); emit_st
 // web_printf -- C "web sub" page emitter (the C analog of BASIC's WPRINTF).  Same
 // idiom as printf.c's sprintf (varg = the stack args after `format`), but the sink
 // is page_buf at the current cursor: f_sprintf advances `out` in place, so the
-// output interleaves with the scan and one call can emit a whole block.  No bound
-// (like WPRINTF) -- the page's total output must stay under PAGE_BUF_SZ.
+// output interleaves with the scan and one call can emit a whole block.  Bounded
+// like WPRINTF: starts only below PAGE_BUF_SZ - 1, cut back after (PAGE_BUF_SLACK).
 // Reading varargs off &format relies on the ARM AAPCS stack layout; a hosted
 // port whose ABI passes varargs in registers (ESP32 Xtensa) defines
 // WEB_PRINTF_EXTERNAL and supplies a vsnprintf-based web_printf instead.
@@ -92,9 +92,14 @@ static void emit_flt(float v)         { char b[24]; sprintf(b, "%f", v); emit_st
 extern int32_t f_sprintf(char **out, int32_t *varg);    // printf.c core
 int32_t web_printf(const char *format, ...) {
     int32_t *varg = (int32_t *)(&format);
+    if (web_out >= PAGE_BUF_SZ - 1) return 0;            // page full: drop
     char *out = page_buf + web_out;
     int32_t n = f_sprintf(&out, varg);
     web_out = (int)(out - page_buf);                     // advance past what was written (NUL not counted)
+    if (web_out > PAGE_BUF_SZ - 1) {                     // ran into the slack: cut back
+        web_out = PAGE_BUF_SZ - 1;
+        page_buf[web_out] = 0;
+    }
     return n;
 }
 #endif

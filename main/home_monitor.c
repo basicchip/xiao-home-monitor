@@ -3,8 +3,8 @@
 //  home_monitor.c -- home temperature + light-scheduling web dashboard.
 //
 //  C equivalent of bin/Examples/home_monitor.bas.  Drop home_monitor.html
-//  (renamed index.html), home_schedule.html, home_signal.html, home_trends.html
-//  and home_diag.html onto the USB drive; the same HTML pages work unchanged --
+//  (renamed index.html), home_schedule.html, home_trends.html and the Diag tabs
+//  (home_diag/nodes/sensors/tools.html) onto the USB drive; the same HTML pages work unchanged --
 //  they use <?web var ?> tags that resolve against this file's globals via the
 //  auto-generated DWARF symbol table.
 //
@@ -660,6 +660,138 @@ void soil2_checkin(void) {
     soil2_checkin_ip = wifi_http_remote_ip();
 }
 
+// ---- leak sensors (battery nodes that wake on water) -- same protocol as
+// home_monitor.bas's LEAK_MAX block. A node reports with four GETs:
+//   /?leak_id=N  /?leak_wet=1 (or 0)  /?leak_mv=<battery mV>  /?leak_report
+// repeating about once a minute while wet, once when dry again, weekly while
+// dry. leak_service() turns that into UDP datagrams for an alert relay on the
+// LAN (e.g. a small script that forwards to Pushover + email), one text line
+// each, starting with the level: ALERT while wet (re-sent every LEAK_REPEAT_US), INFO
+// when dry, WARN for low battery or LEAK_SILENT_SEC with no report.
+// leak_report refuses tunnel callers, so the three plain variables alone
+// (which any caller can set) never raise an alarm. ----
+#define LEAK_MAX        7               // ids 1..7 (4 sinks, 2 toilets, washer)
+#ifndef ALERT_IP                        // override in home_creds.h
+#define ALERT_IP        0xC0A801FC      // 192.168.1.252: the alert relay
+#endif
+#ifndef ALERT_PORT
+#define ALERT_PORT      52010
+#endif
+#define LEAK_REPEAT_US  60000000u       // the relay may drop repeats
+#define LEAK_SILENT_SEC (8u * 86400u)   // weekly check-in plus a day of slack
+#define LEAK_LOW_MV     2700
+int leak_id = 0, leak_wet = 0, leak_mv = 0;   // set by the node's GETs (CGI)
+int leak_count = 0;                           // sensors wet -- home_monitor.html shows the card when > 0
+static volatile int lk_pending, lk_id, lk_wet, lk_mv;   // leak_report's copy
+static volatile int leak_clear_cmd;
+static int      leak_state[LEAK_MAX + 1];     // 1 = wet; indexed by id, slot 0 unused
+static uint32_t leak_seen[LEAK_MAX + 1];      // wifi_get_time() of the last report, 0 = never since boot
+static int      leak_vbat[LEAK_MAX + 1];
+static uint32_t leak_warned[LEAK_MAX + 1];    // last "not reporting" WARN
+static uint32_t last_leak_us;
+
+// edit to match where each sensor id is placed
+static const char *leak_name(int id) {
+    static const char *names[LEAK_MAX + 1] = { "?",
+        "kitchen sink", "bath 1 sink", "bath 2 sink", "laundry sink",
+        "toilet 1", "toilet 2", "washer" };
+    return (id >= 1 && id <= LEAK_MAX) ? names[id] : "?";
+}
+
+// web SUB /?leak_report -- CGI: copy and flag only, web_user_loop() does the rest
+void leak_report(void) {
+    if (via_tunnel()) return;
+    lk_id = leak_id; lk_wet = leak_wet; lk_mv = leak_mv;
+    lk_pending = 1;
+    leak_id = leak_wet = leak_mv = 0;
+}
+
+// web SUB /?leak_clear -- the Clear button: forget wet states (a node still
+// wet sets its own back on its next report, within a minute)
+void leak_clear(void) {
+    if (via_tunnel()) return;
+    leak_clear_cmd = 1;
+}
+
+// kind: 1 wet, 2 dry again, 3 not reporting, 4 low battery
+static void leak_notify(int kind, int id) {
+    char m[120];
+    const char *n = leak_name(id);
+    switch (kind) {
+    case 1:  sprintf(m, "ALERT Water detected: %s", n); break;
+    case 2:  sprintf(m, "INFO Leak sensor dry again: %s", n); break;
+    case 3:  sprintf(m, "WARN Leak sensor not reporting: %s", n); break;
+    default: sprintf(m, "WARN Leak sensor battery low: %s, %d mV", n, leak_vbat[id]); break;
+    }
+    wifi_udp_out(ALERT_IP, ALERT_PORT, m);
+}
+
+// web_user_loop() only (UDP out from a CGI callback would re-enter lwIP)
+static void leak_service(void) {
+    uint32_t now = wifi_get_time();
+    if (lk_pending) {
+        int id = lk_id, wet = lk_wet, mv = lk_mv;
+        lk_pending = 0;
+        if (id >= 1 && id <= LEAK_MAX) {
+            leak_seen[id] = now;
+            if (mv > 0) {
+                leak_vbat[id] = mv;
+                if (mv < LEAK_LOW_MV) leak_notify(4, id);
+            }
+            if (wet) {
+                if (!leak_state[id]) { leak_state[id] = 1; leak_notify(1, id); }  // now, not at the next tick
+            } else {
+                if (leak_state[id]) leak_notify(2, id);
+                leak_state[id] = 0;
+            }
+        }
+    }
+    if (leak_clear_cmd) {
+        leak_clear_cmd = 0;
+        for (int i = 1; i <= LEAK_MAX; i++) leak_state[i] = 0;
+    }
+    leak_count = 0;
+    for (int i = 1; i <= LEAK_MAX; i++) leak_count += leak_state[i];
+    if ((uint32_t)(TIMER - last_leak_us) > LEAK_REPEAT_US) {
+        last_leak_us = TIMER;
+        for (int i = 1; i <= LEAK_MAX; i++) {
+            if (leak_state[i]) leak_notify(1, i);
+            // needs a real clock; only covers sensors heard from since boot
+            if (now && leak_seen[i] && now - leak_seen[i] > LEAK_SILENT_SEC
+                    && now - leak_warned[i] > 86400u) {
+                leak_warned[i] = now;
+                leak_notify(3, i);
+            }
+        }
+    }
+}
+
+// web SUB <?web showleaks ?> -- wet sensors, for the alarm card on home_monitor.html
+void showleaks(void) {
+    for (int i = 1; i <= LEAK_MAX; i++)
+        if (leak_state[i])
+            web_printf("<p style='color:#e74c3c;font-weight:700;font-size:1.2em'>%s</p>", leak_name(i));
+}
+
+// web SUB <?web showleak_sensors ?> -- every sensor heard from, for home_sensors.html
+void showleak_sensors(void) {
+    int shown = 0;
+    uint32_t now = wifi_get_time();
+    for (int i = 1; i <= LEAK_MAX; i++) {
+        if (!leak_seen[i] && !leak_state[i]) continue;
+        if (!shown) web_printf("<table style='font-size:.85em'>");
+        shown = 1;
+        web_printf("<tr><td>%d</td><td>%s</td>%s<td>%d mV</td>", i, leak_name(i),
+                   leak_state[i] ? "<td style='color:#e74c3c'><b>WET</b></td>"
+                                 : "<td style='color:#27ae60'>dry</td>",
+                   leak_vbat[i]);
+        if (now && leak_seen[i]) web_printf("<td>%d h ago</td></tr>", (int)((now - leak_seen[i]) / 3600));
+        else                     web_printf("<td></td></tr>");
+    }
+    if (shown) web_printf("</table>");
+    else web_printf("<p style='color:#bbb;font-size:.85em'>No leak sensor has reported since the hub started</p>");
+}
+
 // ---- look up a discovered node's IP by its role string (see discover_nodes()
 // above) -- 0 if that role hasn't answered a MONITOR broadcast yet. Used for
 // sensor_motion.bas, which has no fixed IP configured like the Shelly/Kauf
@@ -711,7 +843,7 @@ void shownodes_rssi(void) {
     }
 }
 
-// ---- web SUB: called via <?web refresh_rssi ?> on home_signal.html's load
+// ---- web SUB: called via <?web refresh_rssi ?> on home_nodes.html's load
 // -- just sets a flag (non-blocking, safe from a CGI sub -- see
 // poll_node_rssi's own comment for why calling http() directly from here
 // would be a problem); web_user_loop() does the actual blocking interrogation. ----
@@ -1105,6 +1237,7 @@ void web_user_loop(void) {
         soil2_checkin_ip = 0;
         register_push_node("soil2_pct", ip);
     }
+    leak_service();
 
     check_sched(&shelly_cmd, &lr_last_min,    lr_sched,    lr_on_hr,    lr_on_mn,    lr_off_hr,    lr_off_mn,    lr_on_sunset,    1, 2);
     check_sched(&shelly_cmd, &lanai_last_min, lanai_sched, lanai_on_hr, lanai_on_mn, lanai_off_hr, lanai_off_mn, lanai_on_sunset, 3, 4);

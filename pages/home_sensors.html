@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="refresh" content="60">
+  <title>Diag: Sensors</title>
+  <link rel="stylesheet" href="/home_monitor.css">
+  <style>
+    nav { display: flex; gap: .5em; margin-bottom: .9em; }
+    nav a {
+      flex: 1; text-align: center; padding: .45em;
+      background: #fff; border-radius: 8px;
+      font-size: .85em; font-weight: 600; color: #27ae60;
+      text-decoration: none; box-shadow: 0 1px 4px rgba(0,0,0,.08);
+    }
+    nav a.active { background: #27ae60; color: #fff; }
+    nav.sub { gap: .3em; margin-top: -.4em; }
+    nav.sub a { padding: .3em; font-size: .78em; background: none; box-shadow: none; color: #888; border-bottom: 2px solid transparent; border-radius: 0; }
+    nav.sub a.active { background: none; color: #27ae60; border-bottom-color: #27ae60; }
+  </style>
+</head>
+<body>
+
+<?web poll ?>
+
+<h1>Diag: Sensors</h1>
+
+<nav>
+  <a href="/home_monitor.html">Home</a>
+  <a href="/home_schedule.html">Schedule</a>
+  <a href="/home_trends.html">Trends</a>
+  <a href="/home_diag.html" class="active">Diag</a>
+</nav>
+<nav class="sub">
+  <a href="/home_diag.html">Hub</a>
+  <a href="/home_nodes.html">Nodes</a>
+  <a href="/home_sensors.html" class="active">Sensors</a>
+  <a href="/home_tools.html">Tools</a>
+</nav>
+
+<div class="card">
+  <h2>Leak Sensors</h2>
+  <?web showleak_sensors ?>
+</div>
+
+<div class="temp-grid">
+  <div class="temp-card">
+    <div class="temp-label">Soil 1 Moisture</div>
+    <div class="temp-value"><?web soil1_pct_str ?></div>
+    <div class="temp-unit">%</div>
+  </div>
+  <div class="temp-card">
+    <div class="temp-label">Soil 1 Raw</div>
+    <div class="temp-value"><?web soil1_raw_str ?></div>
+    <div class="temp-unit">&nbsp;</div>
+  </div>
+  <div class="temp-card">
+    <div class="temp-label">Soil 1 VBUS</div>
+    <div class="temp-value"><?web soil1_vbat_str ?></div>
+    <div class="temp-unit">mV</div>
+  </div>
+  <div class="temp-card">
+    <div class="temp-label">Soil 2 Moisture</div>
+    <div class="temp-value"><?web soil2_pct_str ?></div>
+    <div class="temp-unit">%</div>
+  </div>
+  <div class="temp-card">
+    <div class="temp-label">Soil 2 Raw</div>
+    <div class="temp-value"><?web soil2_raw_str ?></div>
+    <div class="temp-unit">&nbsp;</div>
+  </div>
+  <div class="temp-card">
+    <div class="temp-label">Soil 2 Battery</div>
+    <div class="temp-value"><?web soil2_vbat_str ?></div>
+    <div class="temp-unit">mV</div>
+  </div>
+  <div class="temp-card">
+    <div class="temp-label">Soil 2 Temp</div>
+    <div class="temp-value"><?web soil2_f_str ?></div>
+    <div class="temp-unit">&deg;F</div>
+  </div>
+  <div class="temp-card">
+    <div class="temp-label">Soil 2 Power Cycles</div>
+    <div class="temp-value"><?web soil2_boots_str ?></div>
+    <div class="temp-unit"><?web soil2_rst_str ?></div>
+  </div>
+  <div class="temp-card">
+    <div class="temp-label">Soil 2 Wakes</div>
+    <div class="temp-value"><?web soil2_wakes_str ?></div>
+    <div class="temp-unit">since reset</div>
+  </div>
+</div>
+
+<footer>Pico 2 W &mdash; ARMbasic</footer>
+</body>
+</html>
